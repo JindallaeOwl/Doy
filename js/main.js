@@ -5,7 +5,7 @@ import { stepAll, bodies } from './physics.js';
 import { initGore, stepGore, resetGore, clearRanges, gibs, guts, popGib, killGib, gib, spray, meat, drop, decal, wipe, V, rnd, I, dispose } from './gore.js';
 import { Demon, initEnemies, enemies, limbs, shots } from './enemy.js';
 import { fly, stuck, pins, initNails, stick, pin, stepPins, drawNails, resetNails } from './nails.js';
-import { sfx, saw, startAudio, listener } from './audio.js';
+import { sfx, saw, startAudio, listener, music, toggleMusic, musicState } from './audio.js';
 import { CLAY } from './textures.js';
 import { LEVELS } from './levels.js';
 import { dev, initDev } from './dev.js';
@@ -161,7 +161,7 @@ initDev({
 });
 // ───── 입력
 const key = { fire: 0, reload: 0 }; let started = 0, locked = 0, hadLock = 0, touch = 0; const map = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r', ShiftLeft: 'run', ShiftRight: 'run' };
-addEventListener('keydown', e => { if (map[e.code]) { key[map[e.code]] = 1; e.preventDefault(); } if (e.code === 'KeyR' && !e.repeat) { if (P.dead > 1) reset(); else key.reload = 1; } if (e.code === 'Space') { e.preventDefault(); if (e.repeat) return; startAudio(); const go = started && (locked || !hadLock || touch); if (!started || !locked && !touch) { started = 1; lock(); } if (go) { key.sp = 1; gun.want = .25; } } if (e.code === 'Digit1') swap('shot'); if (e.code === 'Digit2') swap('saw'); if (e.code === 'Digit3') swap('nail'); if (e.code === 'Digit4') swap('dbl'); if (e.code === 'KeyQ' && !e.repeat) cycle(1); });
+addEventListener('keydown', e => { if (map[e.code]) { key[map[e.code]] = 1; e.preventDefault(); } if (e.code === 'KeyM' && !e.repeat) toggleMusic(); if (e.code === 'KeyR' && !e.repeat) { if (P.dead > 1) reset(); else key.reload = 1; } if (e.code === 'Space') { e.preventDefault(); if (e.repeat) return; startAudio(); const go = started && (locked || !hadLock || touch); if (!started || !locked && !touch) { started = 1; lock(); } if (go) { key.sp = 1; gun.want = .25; } } if (e.code === 'Digit1') swap('shot'); if (e.code === 'Digit2') swap('saw'); if (e.code === 'Digit3') swap('nail'); if (e.code === 'Digit4') swap('dbl'); if (e.code === 'KeyQ' && !e.repeat) cycle(1); });
 addEventListener('wheel', e => { if (started && Math.abs(e.deltaY) > 3) cycle(Math.sign(e.deltaY)); }, { passive: true }); addEventListener('keyup', e => { if (map[e.code]) key[map[e.code]] = 0; if (e.code === 'Space') key.sp = 0; }); addEventListener('blur', () => { for (const k in key) key[k] = 0; });
 const lock = () => { try { const p = cv.requestPointerLock?.({ unadjustedMovement: true }); p?.catch?.(() => { try { cv.requestPointerLock()?.catch?.(() => { }); } catch { } }); } catch { } };
 addEventListener('mousedown', e => { if (touch) return; startAudio(); if (!started || !locked) { const first = !started; started = 1; lock(); if (first || hadLock) return; } if (e.button === 0) { key.fire = 1; gun.want = .25; } }); addEventListener('mouseup', () => key.fire = 0); addEventListener('contextmenu', e => e.preventDefault()); document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === cv; if (locked) hadLock = 1; else key.fire = key.sp = 0; });
@@ -192,6 +192,11 @@ function draw(dt) {
   postMat.uniforms.uHurt.value = P.hurtA + (P.hp < 30 && !P.dead ? .12 + .06 * Math.sin(performance.now() / 260) : 0); postMat.uniforms.uFade.value = exit.fade; postMat.uniforms.uDead.value = Math.min(1, P.dead * .8);
   drawNails(); R.setRenderTarget(rt); R.setClearColor(0x050303); R.clear(); lodWorld(P.eye); R.render(scene, cam); draw.tri = R.info.render.triangles; draw.calls = R.info.render.calls; if (t && !window.noGun && (!P.dead || P.dead < 1.3)) R.render(gunS, one); R.setRenderTarget(null); R.clear(); R.render(post, one); clearRanges(); drawHud();
 }
-function loop(now) { requestAnimationFrame(loop); let dt = Math.min(.1, (now - prev) / 1000 || 0); prev = now; const paused = dev.open || hadLock && !locked && !touch && !P.dead; if (paused || document.hidden) saw(0); if (!paused) { if (stop > 0) { stop -= dt; } else { acc += dt; let n = 0; while (acc >= 1 / 60 && n++ < 4) { sim(1 / 60); acc -= 1 / 60; } if (n > 4) acc = 0; } } draw(dt); }
-initNails(scene); populate(); await loading; window.__g = { boss, startBoss, dev, lod: () => lodWorld(P.eye), bones: () => scene.children.filter(o => o.isGroup && o.userData.tris).map(o => [o.visible, o.userData, o.children.length]), go, exit, openExit, LEVELS, lv: () => lvI, flow, dist, floorAt, liquidAt, decal, fly, stuck, pins, pin, P, enemies, gibs, limbs, guts, shoot, sim, draw, key, gun, Demon, trace, swap, stepGun, start: () => { started = 1; }, G, scene, cam, R, reset, box, waves, shots };
+// 음악에 알려줄 싸움의 세기: 나를 쫓는 적이 많고 가까울수록, 도살자가 끼면 더 거세진다
+let mT = 0; function mood(paused) {
+  let h = 0; for (const e of enemies) if (!e.boss && e.mode !== 'rag' && e.mode !== 'sleep') { const d = e.pos.distanceTo(P.pos); if (d < 24) h += (e.k === 'D' ? 2 : 1) * (d < 14 ? 1 : .6); }
+  music({ lv: lvI, heat: h >= 3.5 ? 3 : h >= 1.6 ? 2 : h > 0 ? 1 : 0, boss: boss.st === 1 ? 1 : boss.st === 2 && boss.e?.dying === undefined ? boss.e.open > .4 ? 3 : 2 : 0, dead: P.dead ? 1 : 0, paused: paused ? 1 : 0 });
+}
+function loop(now) { requestAnimationFrame(loop); let dt = Math.min(.1, (now - prev) / 1000 || 0); prev = now; const paused = dev.open || hadLock && !locked && !touch && !P.dead; if (paused || document.hidden) saw(0); if ((mT -= dt) < 0 || paused) { mT = .15; mood(paused); } if (!paused) { if (stop > 0) { stop -= dt; } else { acc += dt; let n = 0; while (acc >= 1 / 60 && n++ < 4) { sim(1 / 60); acc -= 1 / 60; } if (n > 4) acc = 0; } } draw(dt); }
+initNails(scene); populate(); await loading; window.__g = { mood, musicState, boss, startBoss, dev, lod: () => lodWorld(P.eye), bones: () => scene.children.filter(o => o.isGroup && o.userData.tris).map(o => [o.visible, o.userData, o.children.length]), go, exit, openExit, LEVELS, lv: () => lvI, flow, dist, floorAt, liquidAt, decal, fly, stuck, pins, pin, P, enemies, gibs, limbs, guts, shoot, sim, draw, key, gun, Demon, trace, swap, stepGun, start: () => { started = 1; }, G, scene, cam, R, reset, box, waves, shots };
 if (!new URLSearchParams(location.search).has('test')) requestAnimationFrame(loop); window.ready = 1;

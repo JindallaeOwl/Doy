@@ -1,12 +1,15 @@
 // 효과음은 전부 합성. 거리와 방향에 따라 감쇠와 좌우 위치를 준다.
+import { makeMusic } from './music.js';
+let mu = null, lim; const DUCK = { nail: [.75, .05], shot: [.62, .09], dshot: [.42, .2], roarX: [.45, 1.1], roar: [.6, .3], dieX: [.35, 1.6], painX: [.6, .4], slamX: [.6, .15], maw: [.5, .8] };
 let ac, out, nb, L = { x: 0, y: 0, z: 0, yaw: 0 }, last = {};
 export const listener = L;
 export function startAudio() {
   if (ac) { ac.resume?.(); return; } const C = window.AudioContext || window.webkitAudioContext; if (!C) return; ac = new C();
-  const cp = ac.createDynamicsCompressor(); cp.threshold.value = -16; cp.ratio.value = 6; out = ac.createGain(); out.gain.value = .75; out.connect(cp).connect(ac.destination);
+  const cp = ac.createDynamicsCompressor(); cp.threshold.value = -16; cp.ratio.value = 6; out = ac.createGain(); out.gain.value = .75; out.connect(cp); lim = ac.createDynamicsCompressor(); lim.threshold.value = -3; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = .002; lim.release.value = .08; cp.connect(lim).connect(ac.destination);
+  mu = makeMusic(ac, lim); setInterval(() => { if (!document.hidden && ac.state === 'running') mu.pump(ac.currentTime); }, 50); document.addEventListener('visibilitychange', () => document.hidden ? ac.suspend() : ac.resume());
   nb = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   // 지하실의 저음 울림
-  const g = ac.createGain(); g.gain.value = .1; g.connect(out); for (const f of [36.7, 55.3, 38.1]) { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; const l = ac.createBiquadFilter(); l.type = 'lowpass'; l.frequency.value = 130; const lf = ac.createOscillator(), lg = ac.createGain(); lf.frequency.value = .05 + Math.random() * .1; lg.gain.value = 60; lf.connect(lg).connect(l.frequency); o.connect(l).connect(g); o.start(); lf.start(); }
+  const g = ac.createGain(); g.gain.value = .045; g.connect(out); for (const f of [36.7, 55.3, 38.1]) { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; const l = ac.createBiquadFilter(); l.type = 'lowpass'; l.frequency.value = 130; const lf = ac.createOscillator(), lg = ac.createGain(); lf.frequency.value = .05 + Math.random() * .1; lg.gain.value = 60; lf.connect(lg).connect(l.frequency); o.connect(l).connect(g); o.start(); lf.start(); }
   const w = ac.createBufferSource(); w.buffer = nb; w.loop = true; const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 260; bp.Q.value = 3; const wg = ac.createGain(); wg.gain.value = .035; w.connect(bp).connect(wg).connect(out); w.start();
 }
 function noise(dst, t, dur, f0, f1, vol, type = 'lowpass', q = 1, rate = 1) { const s = ac.createBufferSource(); s.buffer = nb; s.playbackRate.value = rate; const f = ac.createBiquadFilter(); f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur); const g = ac.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur); s.connect(f).connect(g).connect(dst); s.start(t, Math.random()); s.stop(t + dur + .02); }
@@ -44,9 +47,10 @@ const S = {
   slamX(d, t) { noise(d, t, .07, 5000, 700, 1.3); noise(d, t, .6, 700, 40, 1.8); tone(d, t, .5, 85, 22, 2); for (let i = 0; i < 5; i++) noise(d, t + .06 + i * .05 + Math.random() * .03, .04, 2200 - i * 250, 700, .4, 'bandpass', 3); }, jetX(d, t) { noise(d, t, 1.3, 300, 1300, .9, 'bandpass', .8); noise(d, t, .25, 3000, 500, .7); tone(d, t, .5, 70, 45, .6); },
   spit(d, t) { noise(d, t, .35, 500, 1800, .7, 'bandpass', 3); tone(d, t, .25, 95, 190, .5, 'sawtooth'); }, eat(d, t) { S.splat(d, t); S.beat(d, t + .05); }, pick(d, t) { S.load(d, t); S.load(d, t + .08); }
 };
+export const music = o => mu?.set(o), toggleMusic = () => mu?.toggle(), musicState = () => mu;
 export function sfx(n, p, vol = 1) {
   if (!ac || vol < .03) return; const t = ac.currentTime; if (last[n] && t - last[n] < (n === 'splat' || n === 'bone' ? .035 : .015)) return; last[n] = t; const g = ac.createGain(); let v = vol, pan = 0;
-  if (p) { const dx = p.x - L.x, dy = p.y - L.y, dz = p.z - L.z, d = Math.hypot(dx, dy, dz); v /= 1 + d * d * .025; pan = d > .5 ? (dx * Math.cos(L.yaw) - dz * Math.sin(L.yaw)) / d * .8 : 0; if (v < .02) return; } g.gain.value = v; const s = ac.createStereoPanner?.(); if (s) { s.pan.value = Math.max(-1, Math.min(1, pan)); g.connect(s).connect(out); } else g.connect(out); S[n](g, t, v); setTimeout(() => { g.disconnect(); s?.disconnect(); }, 3000);
+  if (p) { const dx = p.x - L.x, dy = p.y - L.y, dz = p.z - L.z, d = Math.hypot(dx, dy, dz); v /= 1 + d * d * .025; pan = d > .5 ? (dx * Math.cos(L.yaw) - dz * Math.sin(L.yaw)) / d * .8 : 0; if (v < .02) return; } if (DUCK[n]) mu.duck(...DUCK[n]); g.gain.value = v; const s = ac.createStereoPanner?.(); if (s) { s.pan.value = Math.max(-1, Math.min(1, pan)); g.connect(s).connect(out); } else g.connect(out); S[n](g, t, v); setTimeout(() => { g.disconnect(); s?.disconnect(); }, 3000);
 }
 // 전기톱 엔진: 0 꺼짐, 1 공회전, 2 회전, 3 살을 파고드는 중(회전수가 눌린다)
 let en = null, es = -1;

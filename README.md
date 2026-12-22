@@ -25,6 +25,7 @@ python3 -m http.server 8000
 | Q / 휠 | 무기 순환 |
 | R | 장전, 사망 후 재시작 |
 | Shift | 달리기 |
+| M | 음악 끄기, 켜기 |
 | ` | 개발자 메뉴(구역 이동, 무적, 적 소환 등) |
 
 ## 구역
@@ -42,6 +43,7 @@ python3 -m http.server 8000
 - `js/world.js` 지형 생성과 충돌 / `js/shaders.js`, `js/textures.js`, `js/palette.js` 화면 질감
 - `assets/weapon/` 손과 무기 이미지(340×210 PNG). 같은 이름과 크기로 바꾸면 교체됩니다
 - `js/boss.js` 보스의 공격과 부위 파괴 / `js/bossform.js` 보스의 조형
+- `js/music.js` 배경 음악(합성, 싸움의 세기에 따라 악기가 겹침)
 - `js/dev.js` 개발자 메뉴
 - `tools/` 개발용. `node tools/bake.js`는 무기 이미지를 다시 굽고, `node tools/play.js <포트> <출력 폴더> <장면>`은 장면 테스트를 실행합니다(Playwright 필요)
 - `vendor/` Three.js (MIT)
