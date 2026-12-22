@@ -8,7 +8,7 @@ import { CLAY as M } from './textures.js';
 import { sfx } from './audio.js';
 export const rnd = (a = 1, b) => b === undefined ? (Math.random() * 2 - 1) * a : a + Math.random() * (b - a);
 export const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
-const lp = V(); export let I = null; let scene, drops, decals; const D = [], ND = 640, NK = 1100; let di = 0, ki = 0;
+const lp = V(); export let I = null; let scene, drops, decals; const D = [], ND = 640, NB = 700, NK = 2600; let di = 0, ki = 0, kb = 0; const cover = new Map(), cell = new Array(NK).fill(null); // 큰 자국(앞쪽 NB칸)과 잔 방울은 자리를 따로 쓴다
 const m4 = new T.Matrix4(), qt = new T.Quaternion(), up = V(0, 1, 0), a = V(), b = V(), c = V(), sc = V();
 export const gibs = [], emitters = [], guts = [], pickups = [];
 export function initGore(s) {
@@ -23,8 +23,16 @@ export function drop(p, v, s = .022, k = 0) { // k: 0 피, 1 담즙, 2 불꽃
   const o = D[di = (di + 1) % ND]; o.on = 1; o.p.copy(p); o.v.copy(v); o.s = s; o.t = 0; o.k = k;
 }
 export function spray(p, dir, n, sp = 3, spread = .6, s = .022, k = 0) { for (let i = 0; i < n; i++) { const f = sp * rnd(.25, 1.1); drop(p, a.copy(dir).multiplyScalar(f).add(b.set(rnd(spread), rnd(spread) + .4, rnd(spread)).multiplyScalar(sp * .5)), s * rnd(.5, 1.5), k); } }
+// 자리 고르기: 잔 방울이 웅덩이를 밀어내지 못하게 하고, 이미 젖은 자리에는 새로 찍지 않는다. -1이면 생략
+function slot(p, n, r, type, g) {
+  const now = G.uTime.value; if (type > 1 || r >= .3) return kb = (kb + 1) % NB;
+  if (n.y > .5 && !type) for (let i = 0; i < NB; i++) { const w = g.aP.getW(i); if (w > r && g.aA.getX(i) === 2 && now - g.aA.getY(i) < 25 && Math.abs(g.aP.getY(i) - p.y) < .06 && Math.hypot(g.aP.getX(i) - p.x, g.aP.getZ(i) - p.z) < w * .5 - r * .5) return -1; }
+  const key = `${Math.round(p.x / .15)},${Math.round(p.y / .15)},${Math.round(p.z / .15)},${Math.round(n.x)}${Math.round(n.y)}${type}`, j = cover.get(key);
+  if (j !== undefined && g.aP.getW(j) > 0) return g.aP.getW(j) >= r * .85 && now - g.aA.getY(j) < 25 ? -1 : j;
+  ki = (ki + 1) % (NK - NB); const i = NB + ki; if (cell[i] !== null && cover.get(cell[i]) === i) cover.delete(cell[i]); cover.set(key, i); cell[i] = key; return i;
+}
 export function decal(p, n, r, type = 0) {
-  const g = decals.geometry.attributes, i = ki = (ki + 1) % NK, bd = bounds(p, n); light(lp.copy(p).addScaledVector(n, .1), b);
+  const g = decals.geometry.attributes, i = slot(p, n, r, type, g); if (i < 0) return; const bd = bounds(p, n); light(lp.copy(p).addScaledVector(n, .1), b);
   g.aP.setXYZW(i, p.x, p.y, p.z, r); g.aA.setXYZW(i, type, G.uTime.value, Math.random(), 0); g.aB.setXYZW(i, ...bd); g.aN.setXYZ(i, n.x, n.y, n.z); g.aL.setXYZ(i, b.x, b.y, b.z);
   for (const k of ['aP', 'aA', 'aB', 'aN', 'aL']) { g[k].addUpdateRange(i * g[k].itemSize, g[k].itemSize); g[k].needsUpdate = true; }
 }
@@ -92,4 +100,4 @@ function stepGibs(dt) {
 }
 export function popGib(o, dir) { const p = o.b.p[0].clone(); sfx('burst', p, .8); spray(p, dir, 26, 4, .9, .024); meat(p, a.copy(dir).multiplyScalar(2).clone(), 4, .8); killGib(o); }
 export function stepGore(dt) { stepGibs(dt); for (const g of guts) g.update(); stepVessels(dt); stepDrops(dt); }
-export function resetGore() { while (gibs.length) killGib(gibs[0]); while (guts.length) guts.pop().kill(); emitters.length = 0; for (const o of D) o.on = 0; const g = decals.geometry.attributes.aP; g.array.fill(0); g.needsUpdate = true; }
+export function resetGore() { while (gibs.length) killGib(gibs[0]); while (guts.length) guts.pop().kill(); emitters.length = 0; for (const o of D) o.on = 0; cover.clear(); cell.fill(null); const g = decals.geometry.attributes.aP; g.array.fill(0); g.clearUpdateRanges(); g.needsUpdate = true; }
