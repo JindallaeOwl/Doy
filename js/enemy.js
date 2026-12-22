@@ -98,7 +98,7 @@ export class Demon {
   }
   apply() { // 관절 → 부위 행렬
     const R = this.R, Q = this.parts, I2 = this.inner, hx = t1.subVectors(R[HP[0]], R[HP[1]]).clone(), cx = t2.subVectors(R[S[0]], R[S[1]]).clone(), nx = V();
-    const put = (o, a, b, h) => o && frame(o, a, b, h); for (const o of [Q.pe, Q.be, I2.spine]) put(o, R[P], R[W], hx); for (const o of [Q.cL, Q.cR, I2.ribs]) put(o, R[W], R[N], cx);
+    const put = (o, a, b, h) => o && frame(o, a, b, h); for (const o of [Q.pe, Q.be, I2.spine]) put(o, R[P], this.cut2 ? V().copy(R[P]).multiplyScalar(3).sub(R[K[0]]).sub(R[K[1]]) : R[W], hx); for (const o of [Q.cL, Q.cR, I2.ribs]) put(o, R[W], R[N], cx);
     Z.subVectors(R[FC], R[H]); nx.crossVectors(Y.subVectors(R[H], R[N]), Z); put(Q.hd, R[N], R[H], nx); if (Q.jw) { const A = this.like === 'A'; Q.jw.matrix.copy(Q.hd ? Q.hd.matrix : M).multiply(M.makeRotationX(.12 + this.jaw * .75).setPosition(0, this.D.jy, this.D.jz)); }
     cx.negate(); hx.negate(); const rag = this.mode === 'rag', qd = this.D.quad && !rag; if (qd) { hx.copy(this.rf || this.fwd); cx.copy(hx); }
     for (const i of [0, 1]) { const s = SD[i]; put(Q['aU' + s], R[S[i]], R[E[i]], cx); put(Q['aL' + s], R[E[i]], R[HN[i]], cx); if (Q['hn' + s]) Q['hn' + s].matrix.copy(Q['aL' + s].matrix).multiply(M.makeRotationX(this.mode === 'crawl' ? .7 : .25).setPosition(0, this.D.al - .02, 0)); put(Q['tU' + s], R[HP[i]], R[K[i]], hx); put(Q['tL' + s], R[K[i]], R[FT[i]], hx);
@@ -118,7 +118,7 @@ export class Demon {
   }
   hole(n, l, r) { const m = this.parts[n]; if (m) addHole(m.material.uniforms, l, r); }
   hurt(h, d, dmg, k = 1) { // 탄환 하나
-    const w = this.wp = k >= 1 ? 'shot' : k > .3 ? 'nail' : 'saw', now = G.uTime.value; if (!this.imp || now - this.imp.t > .06) this.imp = { t: now, f: 0, p: V(), n: 0 }; this.imp.f += dmg; this.imp.p.add(h.p); this.imp.n++; this.clean = w === 'nail';
+    this.big = k > 1.1; const w = this.wp = k >= 1 ? 'shot' : k > .3 ? 'nail' : 'saw', now = G.uTime.value; if (!this.imp || now - this.imp.t > .06) this.imp = { t: now, f: 0, p: V(), n: 0 }; this.imp.f += dmg; this.imp.p.add(h.p); this.imp.n++; this.clean = w === 'nail';
     this.jolt(h.p, d, (w === 'saw' ? .012 : w === 'nail' ? .1 : .05) * dmg / 13);
     const n = h.n, big = this.like === 'B' ? 1.15 : 1; this.hole(n, h.l, rnd(.03, .046) * big); const u = h.m.material.uniforms; u.uBlood.value = Math.min(.62, u.uBlood.value + .07); this.reveal(n);
     spray(h.p, t1.copy(d).multiplyScalar(-1).clone(), 3, 2.6, .8, .019); spray(h.p, d, 4, 5.5, .35, .023); if (this.like === 'B' && Math.random() < .3) spray(h.p, t1.copy(d).multiplyScalar(-1).clone(), 2, 2, .8, .02, 1);
@@ -160,7 +160,7 @@ export class Demon {
     } else if (k === 'be') {
       this.reveal(k); this.rm(k); const at = R[P].clone().lerp(R[W], .6); sfx('burst', at); sfx('rip', at); const back = t2.copy(d).multiplyScalar(-2.2).clone(); meat(at, v, 6, 1.2 * bs); spray(at, d, 30, 5, .8, .027); spray(at, back.clone().normalize(), 34, 3, .8, .026); if (this.k === 'B') spray(at, back.clone().normalize(), 60, 3.6, .9, .028, 1);
       for (const n of ['stomach', 'liver', 'kidney', 'stomach', 'liver']) { const o = this.eject(n); if (o) gib(n, o.p, V(back.x * rnd(.5, 1.1) + rnd(1), rnd(.8, 2.2), back.z * rnd(.5, 1.1) + rnd(1)), { r: n === 'kidney' ? .034 : .052, s: o.s, keep: 1 }); }
-      const pin = () => t3.copy(R[P]).lerp(R[W], .45); spill(at, V(back.x * 1.3, 1, back.z * 1.3), pin, B ? 24 : 20); if (B) spill(at, V(-back.z, .8, back.x), pin, 16); if (this.mode !== 'rag') { this.doom = Math.min(this.doom ?? 9, rnd(1.1, 2.1)); this.act = null; }
+      const pin = () => t3.copy(R[P]).lerp(R[W], this.cut2 ? 0 : .45); spill(at, V(back.x * 1.3, 1, back.z * 1.3), pin, B ? 24 : 20); if (B) spill(at, V(-back.z, .8, back.x), pin, 16); if (this.mode !== 'rag') { this.doom = Math.min(this.doom ?? 9, rnd(1.1, 2.1)); this.act = null; }
     } else if (k === 'pe') { this.h.pe = 60; meat(R[P], v, 5, 1.2); if (this.mode !== 'rag') this.hp = 0; }
     else { // 팔다리
       const arm = c[0] === 'a', up = c[1] === 'U', A3 = arm ? [S[i], E[i], HN[i]] : [HP[i], K[i], FT[i]], s = SD[i], jn = up ? A3[0] : A3[1], names = (up ? [c] : []).concat(arm ? ['aL', 'hn'] : ['tL', 'ft']).map(q => q + s).filter(q => this.has(q)), whole = this.has((arm ? 'aL' : 'tL') + s); for (const q of names) this.rmi('core' + q); const ms = {}; for (const q of names) ms[q.slice(0, 2)] = this.rm(q);
@@ -177,9 +177,14 @@ export class Demon {
     const R0 = this.R; b.p.forEach((p, i) => R0[i] = p); for (let i = 0; i < 17; i++) { t1.subVectors(this.J[i], this.old[i]).multiplyScalar(soft ? .02 : .03); if (t1.length() > .035) t1.setLength(.035); b.q[i].copy(b.p[i]).sub(t1); }
     const L = (a, c, k) => b.link(a, c, undefined, 0, k); L(P, W); L(W, N); L(N, H); L(H, FC); L(N, FC, .6); for (const i of [0, 1]) { L(S[i], N); L(S[i], W); L(HP[i], P); L(HP[i], W); L(S[i], E[i]); L(E[i], HN[i]); L(HP[i], K[i]); L(K[i], FT[i]); L(S[i], HP[i], .06); b.link(S[i], HN[i], .3, 1).link(HP[i], FT[i], .32, 1).link(K[i], W, .3, 1).link(E[i], W, .2, 1); b.link(S[i], HP[i], D.wn * .62, 1); const a = SD[i]; if (!this.has('aL' + a)) b.off[HN[i]] = 1; if (!this.has('aU' + a)) b.off[E[i]] = 1; if (!this.has('tL' + a)) b.off[FT[i]] = 1; if (!this.has('tU' + a)) b.off[K[i]] = 1; } L(S[0], S[1]); L(HP[0], HP[1]); b.link(K[0], K[1], .13, 1); b.link(H, W, D.wn * .85, 1); if (!this.has('hd')) b.r[H] = b.r[FC] = .02;
     // 마지막 한 방의 세기만큼 몸 전체가 밀리고, 맞은 자리는 더 세게 밀려 몸이 돈다
-    const im = this.imp, F = d && !soft && im && G.uTime.value - im.t < .1 ? Math.min(1, im.f / 75) * (this.wp === 'shot' ? 1 : this.wp === 'nail' ? 2.6 : .5) * LIGHT[this.k] : 0;
+    const im = this.imp, F = d && !soft && im && G.uTime.value - im.t < .1 ? Math.min(1, im.f / 75) * (this.wp === 'shot' ? this.big ? 1.4 : 1 : this.wp === 'nail' ? 2.6 : .5) * LIGHT[this.k] : 0;
     if (F > 0) { const at = V().copy(im.p).divideScalar(im.n); for (let i = 0; i < 17; i++) { const r = b.p[i].distanceTo(at), w = Math.exp(-r * r * 5); b.push(i, t1.copy(d).multiplyScalar(F * (5 + w * 7)).setY(F * (2.4 + w * 1.2))); } }
     else if (d) for (const i of [W, N, H, S[0], S[1]]) b.push(i, t1.copy(d).multiplyScalar(soft ? .7 : B ? 1.7 : 3).setY(soft ? -.3 : .9)); if (soft) for (const i of [K[0], K[1]]) b.push(i, t1.copy(this.fwd).multiplyScalar(1.2)); if (D.float) { sfx('burst', this.R[W]); spray(this.R[W], UP, 40, 3.5, 1.1, .024); meat(this.R[W], V(0, 2, 0), 5, 1); } this.onDie?.(this);
+  }
+  halve(d) { // 허리에서 두 동강: 위아래를 잇는 연결을 끊고 따로 날린다
+    if (this.cut2 || this.mode !== 'rag') return; const R = this.R, b = this.b, bs = this.D.bs, low = i => i === P || i >= HP[0], at = R[P].clone().lerp(R[W], .6); if (this.has('be')) this.destroy('be', d, at); this.cut2 = 1; this.rmi('spine'); b.s = b.s.filter(([x, y]) => low(x) === low(y)); b.wake();
+    for (let i = 0; i < 17; i++) b.push(i, low(i) ? t1.set(d.x * .8, .6, d.z * .8) : t1.set(d.x * 2.6, 2.4 + rnd(.4), d.z * 2.6)); this.stump(() => [t3.copy(R[W]), t2.copy(R[W]).multiplyScalar(2).sub(R[N]), bs * 1.7], 1.5, 8); this.stump(() => [t3.copy(R[P]).lerp(t2.copy(R[K[0]]).add(R[K[1]]).multiplyScalar(.5), -.25), t2.multiplyScalar(-1).addScaledVector(R[P], 2), bs * 1.7], 1.3, 8);
+    sfx('rip', at); sfx('crack', at); spray(at, d, 50, 7, .8, .03); spray(at, UP, 30, 4, 1.2, .028); meat(at, V(d.x * 6, 3, d.z * 6), 8, 1.3 * bs); bone(at, V(d.x * 4, 2, d.z * 4), 5); if (this.has('cL') && Math.random() < .5) this.destroy('cL', d, at);
   }
   update(dt, pl, blind) {
     this.t += dt; if (this.mode === 'rag') { this.tick += dt; if (this.tick > 1 / 15 && (!this.b.sleep || this.tick > 8)) { this.tick = 0; if (!this.b.sleep) this.seed.value = Math.random() * 60; this.apply(); if (!this.pool && this.b.touch && G.uTime.value - this.deadAt > .9) { this.pool = 1; const g = ray(this.R[W], V(0, -1, 0), 1.5); if (g && g.n.y > 0) decal(g.p, g.n, this.like === 'B' ? 1.15 : .85, 2); } } return; }
