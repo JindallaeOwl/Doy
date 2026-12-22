@@ -1,6 +1,6 @@
 // 효과음은 전부 합성. 거리와 방향에 따라 감쇠와 좌우 위치를 준다.
 import { makeMusic } from './music.js';
-let mu = null, lim; const DUCK = { shotO: [.62, .09], nail: [.75, .05], shot: [.62, .09], dshot: [.42, .2], roarX: [.45, 1.1], roar: [.6, .3], dieX: [.35, 1.6], painX: [.6, .4], slamX: [.6, .15], maw: [.5, .8] };
+let mu = null, lim; const DUCK = { nail: [.75, .05], shot: [.62, .09], dshot: [.42, .2], roarX: [.45, 1.1], roar: [.6, .3], dieX: [.35, 1.6], painX: [.6, .4], slamX: [.6, .15], maw: [.5, .8] };
 let ac, out, nb, L = { x: 0, y: 0, z: 0, yaw: 0 }, last = {};
 export const listener = L;
 export function startAudio() {
@@ -21,8 +21,6 @@ function growl(dst, t, dur, f, vol, bend = .6) { // 성대가 찢어진 듯한 �
   for (const [ff, q] of [[420 + Math.random() * 200, 5], [1050 + Math.random() * 300, 7], [180, 1]]) { const b = ac.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = ff; b.Q.value = q; sh.connect(b).connect(mg); } mg.connect(g).connect(dst); noise(dst, t, dur * .8, 900, 300, vol * .35, 'bandpass', 2); for (const x of [o, o2, am]) { x.start(t); x.stop(t + dur + .05); }
 }
 const S = {
-  shotO(d, t) { noise(d, t, .09, 9000, 1500, 1.3); noise(d, t, .5, 2600, 90, 1.25); tone(d, t, .28, 130, 32, 1.4); noise(d, t + .06, 1.1, 700, 60, .32); },
-  pump0(d, t) { noise(d, t, .05, 2600, 1300, .5, 'bandpass', 4); tone(d, t, .04, 420, 170, .22, 'square'); noise(d, t + .03, .09, 1500, 700, .2, 'bandpass', 2); }, pump1(d, t) { noise(d, t, .06, 3300, 1700, .6, 'bandpass', 4); tone(d, t, .05, 300, 120, .3, 'square'); },
   shot(d, t) { noise(d, t, .09, 9000, 1500, 1.3); noise(d, t, .17, 1900, 420, 1.1, 'bandpass', .8); noise(d, t, .5, 2600, 90, 1.25); tone(d, t, .28, 130, 32, 1.4); noise(d, t + .06, 1.1, 700, 60, .32); },
 // 샷건: 당김(척)은 마른 쇠가 긁히다 턱에 걸리고, 밀기(컥)는 더 낮고 묵직하게 잠긴다
   pumpA(d, t) { noise(d, t, .02, 6200, 4200, 1, 'bandpass', 2.5); noise(d, t + .004, .05, 1700, 2900, .7, 'bandpass', 2); noise(d, t + .046, .035, 3400, 1500, 1.2, 'bandpass', 2.5); tone(d, t + .046, .05, 520, 190, .55, 'square'); tone(d, t + .046, .09, 170, 80, .7); noise(d, t + .06, .12, 5200, 3000, .14, 'bandpass', 9); },
