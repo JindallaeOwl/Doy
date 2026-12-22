@@ -63,16 +63,17 @@ function stepNail(dt) {
   gun.f = gun.fr > .05 ? 'nailf0' : gun.fr > 0 ? 'nailf1' : gun.nt > 0 ? 'nailf2' : 'naili';
 }
 const near = (b, p) => { let k = 0, m = 9; b.p.forEach((q, i) => { const l = q.distanceTo(p); if (l < m && !b.off[i]) { m = l; k = i; } }); return k; };
+const FLY = { v: 24, trail: 1, floor: 1 }; // 못에 떨어져 나간 머리와 팔다리는 못의 궤적 그대로 날아가 꽂힌다
 function nailHit(b, d) {
   const at = b.at; if (b.w) { stick(at, d); sfx('nailw', at, .8); for (let q = 0; q < 3; q++) drop(at, V(b.w.n.x * 2 + rnd(1.4), b.w.n.y * 2 + rnd(1.4) + .5, b.w.n.z * 2 + rnd(1.4)), .01, 2); return; }
   if (b.q) return impact(b, d, 12, .4); sfx('nailf', at, .9);
-  if (b.e) { const e = b.e, n0 = new Set(limbs), g0 = new Set(gibs), m = b.m; impact(b, d, 13, .5); stick(at, d, m); e.after(V(d.x, 0, d.z).normalize(), 1); if (e.gone) return; if (e.mode === 'rag' && e.nd) pin(e.b, near(e.b, at), d); else e.nl = { t: G.uTime.value, d: d.clone() }; for (const l of limbs) if (!n0.has(l)) pin(l.b, 1, d); for (const g of gibs) if (!g0.has(g) && /head|hand|foot/.test(g.name)) pin(g.b, 0, d); return; }
+  if (b.e) { const e = b.e, n0 = new Set(limbs), g0 = new Set(gibs), m = b.m; impact(b, d, 13, .5); stick(at, d, m); e.after(V(d.x, 0, d.z).normalize(), 1); if (e.gone) return; if (e.mode === 'rag' && e.nd) pin(e.b, near(e.b, at), d); else e.nl = { t: G.uTime.value, d: d.clone() }; for (const l of limbs) if (!n0.has(l)) { if (pin(l.b, 1, d, 14, 0, FLY)) stick(l.b.p[1], d, Object.values(l.ms)[0]); } for (const g of gibs) if (!g0.has(g) && /head|hand|foot/.test(g.name)) { if (!pin(g.b, 0, d, 30, 0, FLY)) continue; g.av.set(0, 0, 0); g.g.position.copy(g.b.p[0]); g.g.children[0].quaternion.copy(g.roll); if (g.pv) g.g.children[0].position.copy(g.pv).applyQuaternion(g.roll).negate(); stick(g.b.p[0], d, g.name === 'head' ? g.g.children[0].children[0] : g.g.children[0]); } return; }
   if (b.limb) { const l = b.limb; stick(at, d, Object.values(l.ms)[b.i && Object.values(l.ms)[1] ? 1 : 0]); if (pin(l.b, b.i, d)) spray(at, d, 5, 3, .7); else impact(b, d, 13, .4); return; }
   if (b.g) { if (b.g.name !== 'shell' && pin(b.g.b, 0, d)) { stick(b.g.b.p[0], d, b.g.g.children[0]); spray(at, d, 5, 3, .7); } else impact(b, d, 13, .4); return; }
   if (b.o) { impact(b, d, 13, .5); if (b.o.car && b.j >= b.o.n - 1) stick(at, d, b.o.car); }
 }
 // 못을 맞고 숨이 끊긴 적은 가슴 위쪽이 꿰여 벽에 매달린다
-function hangDead() { for (const e of enemies) if (e.mode === 'rag' && !e.nd) { e.nd = 1; if (!e.nl || G.uTime.value - e.nl.t > 2.2) continue; const d = e.nl.d.setY(e.nl.d.y * .2).normalize(); if (pin(e.b, 2, d, 4.5, e.pos.y + 1.15)) { stick(e.b.p[2], d, e.parts.cL || e.parts.cR || e.parts.pe); e.b.pushAll(V(d.x * 3, .6, d.z * 3)); } } }
+function hangDead() { for (const e of enemies) if (e.mode === 'rag' && !e.nd) { e.nd = 1; if (!e.nl || G.uTime.value - e.nl.t > 2.2) continue; const d = e.nl.d.setY(e.nl.d.y * .2).normalize(); if (pin(e.b, 2, d, 6, e.pos.y + 1.15)) { stick(e.b.p[2], d, e.parts.cL || e.parts.cR || e.parts.pe); e.b.pushAll(V(d.x * 3, .6, d.z * 3)); } } }
 function stepFly(dt) { hangDead(); for (let i = fly.length - 1; i >= 0; i--) { const f = fly[i], s = 44 * dt, b = trace(f.d, s, f.p); if (b.e || b.limb || b.g || b.o || b.q || b.w) { fly.splice(i, 1); nailHit(b, f.d); continue; } f.p.addScaledVector(f.d, s); if ((f.l += s) > 60) fly.splice(i, 1); } }
 // ───── 전기톱: 0.07초마다 날의 폭만큼 광선 다섯 개로 긁는다. 맞은 자리만 깎이므로 겨눈 관절이 잘린다
 function stepSaw(dt) {
