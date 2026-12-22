@@ -2,11 +2,11 @@ import * as T from 'three';
 import { worldTex, clayTex, lutTex } from './textures.js';
 export const G = { // 모든 재질이 공유하는 유니폼
   uRes: { value: new T.Vector2(480, 270) }, uTime: { value: 0 }, uFlick: { value: 1 },
-  uLP: { value: [0, 1, 2, 3].map(() => new T.Vector4(0, -99, 0, 1)) }, uLC: { value: [0, 1, 2, 3].map(() => new T.Vector3()) },
+  uLP: { value: [0, 1, 2, 3, 4, 5].map(() => new T.Vector4(0, -99, 0, 1)) }, uLC: { value: [0, 1, 2, 3, 4, 5].map(() => new T.Vector3()) },
   uWorld: { value: worldTex() }, uClay: { value: clayTex() }
 };
-const LIGHT = `uniform vec4 uLP[4];uniform vec3 uLC[4];
-vec3 dyn(vec3 p,vec3 n){vec3 c=vec3(0);for(int i=0;i<4;i++){vec3 d=uLP[i].xyz-p;float l=length(d),a=max(0.,1.-l/uLP[i].w);c+=uLC[i]*a*a*(.3+.7*max(0.,dot(n,d/max(l,.01))));}return c;}
+const LIGHT = `uniform vec4 uLP[6];uniform vec3 uLC[6];
+vec3 dyn(vec3 p,vec3 n){vec3 c=vec3(0);for(int i=0;i<6;i++){if(uLC[i].x<=0.)continue;vec3 d=uLP[i].xyz-p;float l=length(d),a=max(0.,1.-l/uLP[i].w);c+=uLC[i]*a*a*(.3+.7*max(0.,dot(n,d/max(l,.01))));}return c;}
 vec3 band(vec3 c){float m=max(c.r,max(c.g,c.b))+1e-4;return c*(floor(m*9.+.5)/9./m);}
 vec3 fog(vec3 c,float d){return mix(c,vec3(.018,.01,.009),1.-exp(-d*d*.0011-d*.01));}`;
 const HASH = `float h3(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}`;
@@ -34,7 +34,7 @@ const CLAYF = `precision highp float;precision highp sampler2DArray;uniform samp
 #ifndef BONES
 uniform vec3 uAmb,uKey;
 #endif
-uniform vec4 uHole[10];uniform int uNH;uniform float uBlood,uSeed,uDens;
+uniform vec4 uHole[10];uniform int uNH;uniform float uBlood,uSeed,uDens,uBurn;
 in vec3 vO,vC,vW,vN;flat in float vM;in float vAO;out vec4 o;${LIGHT}${HASH}
 #ifdef BONES
 in vec3 vIA,vIK;
@@ -50,16 +50,21 @@ float m=vM;vec3 tint=vC;if(!gl_FrontFacing||rim<.026){m=3.;tint=vec3(rim<.012&&g
 vec3 t=texture(uClay,vec3(uv*uDens/64.,m)).rgb*tint;
 if(m!=4.){float b=h3(floor(vO*uDens*.34)+3.)*.55+h3(floor(vO*uDens)+9.)*.45;if(b<uBlood)t=mix(t,vec3(.34,.03,.025),.8);}
 if(m==4.){o=vec4(vC*(.85+.3*h3(vec3(uSeed))),1);return;}
+float em=0.;if(uBurn>0.){float b=h3(floor(vO*uDens*.3)+5.)*.6+h3(floor(vO*uDens)+2.)*.4,k=uBurn-b;if(k>0.){t=mix(t,vec3(.045,.036,.032),.92);em=smoothstep(.09,.0,k)*step(.55,h3(floor(vO*uDens)+floor(uSeed)));}}
 float hl=dot(n,normalize(uKey+vec3(0,.35,0)))*.5+.5;vec3 l=(uAmb*1.15+.07)*(.3+1.0*hl*hl)+dyn(vW,n);
 vec3 v=normalize(cameraPosition-vW);float wet=(m==3.||m==5.)?pow(max(0.,dot(reflect(-v,n),normalize(uKey+vec3(0,.6,0)))),7.)*.7:0.;
-o=vec4(fog((t*1.85+wet)*band(l)*mix(.22,1.,vAO),distance(vW,cameraPosition)),1);}`;
+o=vec4(fog((t*1.85+wet)*band(l)*mix(.22,1.,vAO)+em*vec3(1.1,.34,.06),distance(vW,cameraPosition)),1);}`;
 export function clayMat(o = {}) {
   return new T.ShaderMaterial({
     glslVersion: T.GLSL3, side: T.DoubleSide, vertexShader: CLAYV, fragmentShader: CLAYF,
-    uniforms: { ...G, uAmb: { value: new T.Vector3(.4, .35, .3) }, uKey: { value: new T.Vector3(0, 1, 0) }, uSeed: { value: 1 }, uWob: { value: o.wob ?? .004 }, uGrid: { value: o.grid ?? 1.6 }, uDens: { value: o.dens ?? 56 }, uBlood: { value: o.blood ?? 0 }, uNH: { value: 0 }, uHole: { value: Array.from({ length: 10 }, () => new T.Vector4()) } }
+    uniforms: { ...G, uAmb: { value: new T.Vector3(.4, .35, .3) }, uKey: { value: new T.Vector3(0, 1, 0) }, uSeed: { value: 1 }, uWob: { value: o.wob ?? .004 }, uGrid: { value: o.grid ?? 1.6 }, uDens: { value: o.dens ?? 56 }, uBlood: { value: o.blood ?? 0 }, uBurn: { value: 0 }, uNH: { value: 0 }, uHole: { value: Array.from({ length: 10 }, () => new T.Vector4()) } }
   });
 }
 export const boneMat = clayMat({ wob: 0, blood: .07 }); boneMat.defines = { BONES: 1 };
+export const flameMat = new T.ShaderMaterial({ // 불꽃: 초당 12장으로 끊기는 로우폴리 불길. 끝으로 갈수록 구멍이 난다
+  uniforms: G, glslVersion: T.GLSL3, side: T.DoubleSide, vertexShader: `${SNAP}${HASH}in vec4 aCol;in float aS;out vec3 vC,vW,vO;flat out float vS;void main(){vec3 p=position,q=floor(p*40.);p.xz+=(vec2(h3(q+aS),h3(q.zxy+aS+3.))-.5)*.16*(.3+p.y);vec4 w=instanceMatrix*vec4(p,1);vC=aCol.rgb;vO=position;vS=aS;vW=w.xyz;gl_Position=snap(projectionMatrix*viewMatrix*w,1.);}`,
+  fragmentShader: `precision highp float;in vec3 vC,vW,vO;flat in float vS;out vec4 o;${LIGHT}${HASH}void main(){float h=h3(floor(vW*34.)+floor(vS));if(h<vO.y*.75-.12)discard;vec3 c=mix(vC,vC*vec3(1.2,.62,.35),step(.6,h));o=vec4(fog(c,distance(vW,cameraPosition)),1);}`
+});
 export const nailMat = new T.ShaderMaterial({
   uniforms: G, glslVersion: T.GLSL3, vertexShader: `${SNAP}in vec3 aL;out vec3 vL,vW,vN,vO;void main(){vec4 w=instanceMatrix*vec4(position,1);vO=position;vL=aL;vW=w.xyz;vN=mat3(instanceMatrix)*normal;gl_Position=snap(projectionMatrix*viewMatrix*w,1.);}`,
   fragmentShader: `precision highp float;in vec3 vL,vW,vN,vO;out vec4 o;${LIGHT}${HASH}void main(){vec3 n=normalize(vN);float h=h3(floor(vO*160.)+2.);vec3 t=mix(vec3(.62,.6,.57),vec3(.4,.2,.1),step(.72,h));if(vO.y<-.02)t=vec3(.3,.04,.03);vec3 l=(vL*1.3+.12)*(.55+.45*n.y)+dyn(vW,n);o=vec4(fog(t*band(l)*1.6,distance(vW,cameraPosition)),1);}`
@@ -83,7 +88,7 @@ float ang=atan(q.y,q.x);k=.42+.6*(n2(vec2(ang*3.2+9.,2.))-.5)+.7*(n2(q*16.)-.5)-
 if(vA.x<.5)k=max(k,(.96-r)*step(.8,h3(vec3(floor(q*20.),vA.z*7.)))*.4);
 if(vA.x==1.&&q.y<0.){float cx=floor(q.x*22.);float l=h3(vec3(cx,vA.z*50.,1.));l=l>.55?l*l:0.;float w=step(abs(q.x)/vS,.55);k=max(k,w*(l*min(vAge*.35,2.6)*vS+.35*vS+q.y));}
 if(vA.x>1.5)k=.72+.55*(n2(q*5.)-.5)+.15*(n2(q*17.)-.5)-r;
-if(k<=0.)discard;float dry=clamp(vAge/50.,0.,1.);vec3 c=mix(k>.2+.25*n2(q*9.)?vec3(.17,.008,.01):vec3(.27,.014,.014),vec3(.1,.014,.012),dry);
+if(k<=0.)discard;if(vA.x>2.5){if(h3(vec3(floor(q*30.),vA.z*9.))>k*4.)discard;o=vec4(fog(vec3(.03,.024,.022)*(min(band(vL+dyn(vW,vNn)),vec3(1.))+.3)+vec3(.9,.22,.03)*step(.86,h3(vec3(floor(q*40.),2.)))*max(0.,1.-vAge/9.),distance(vW,cameraPosition)),1);return;}float dry=clamp(vAge/50.,0.,1.);vec3 c=mix(k>.2+.25*n2(q*9.)?vec3(.17,.008,.01):vec3(.27,.014,.014),vec3(.1,.014,.012),dry);
 vec3 l=vL+dyn(vW,vNn);if(vA.x>1.5||dry<.4){vec3 v=normalize(cameraPosition-vW);c+=.35*(1.-dry)*pow(max(0.,1.-abs(dot(v,vNn))),3.)*n2(q*14.);}
 o=vec4(fog(c*(min(band(l),vec3(1.1))*1.5+.04),distance(vW,cameraPosition)),1);}`
 });
