@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { G, postMat, gunMat, clayMat } from './shaders.js';
+import { Worm, initWorm } from './worm.js';
 import { initBatch, batch } from './batch.js';
 import { core, initCore, placeCore, stepCore, coreRay, hitCore, burstCore } from './core.js';
 import { loadLevel, setExit, setLid, setPlug, lodWorld, inExit, route, liquidAt, ray, walk, support, floorAt, ceilAt, flow, light, sees, dist, caustic, N as WN, SOLID } from './world.js';
@@ -18,7 +19,7 @@ T.ColorManagement.enabled = false;
 const cv = document.getElementById('c'), hud = document.getElementById('h'), hx = hud.getContext('2d'), R = new T.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: 'high-performance' }); R.outputColorSpace = T.LinearSRGBColorSpace; R.autoClear = false; R.setPixelRatio(1);
 const scene = new T.Scene(), cam = new T.PerspectiveCamera(72, 1, .04, 80), rt = new T.WebGLRenderTarget(480, 270, { type: T.HalfFloatType, minFilter: T.NearestFilter, magFilter: T.NearestFilter }), one = new T.PerspectiveCamera(), full = m => { const s = new T.Scene(), q = new T.Mesh(new T.PlaneGeometry(1, 1), m); q.frustumCulled = false; s.add(q); return s; }, post = full(postMat), gunS = full(gunMat); cam.rotation.order = 'YXZ'; postMat.uniforms.uSrc.value = rt.texture;
 let SW = 480, SH = 270, PX = 3; function size() { const w = innerWidth, h = innerHeight; SH = h > w ? 400 : 270; SW = Math.max(160, Math.min(720, Math.round(SH * w / h / 2) * 2)); R.setSize(SW, SH, false); rt.setSize(SW, SH); G.uRes.value.set(SW, SH); cam.aspect = w / h; cam.fov = h > w ? 84 : 72; cam.updateProjectionMatrix(); PX = Math.max(1, h / SH); hud.width = SW; hud.height = SH; hudKey = ''; } let hudKey = ''; addEventListener('resize', size);
-let lvI = 0, LV = LEVELS[0]; loadLevel(scene, LV); initGore(scene); initEnemies(scene); initProps(scene); initFire(scene); initCore(scene); initBatch(scene); scene.matrixWorldAutoUpdate = false; placeProps(LV); placeCore(LV); size();
+let lvI = 0, LV = LEVELS[0]; loadLevel(scene, LV); initGore(scene); initEnemies(scene); initProps(scene); initFire(scene); initCore(scene); initBatch(scene); initWorm(scene); scene.matrixWorldAutoUpdate = false; placeProps(LV); placeCore(LV); size();
 const YU = V(0, 1, 0);
 // ───── 플레이어
 const P = { pos: V(9, 0, 3.4), eye: V(9, 1.6, 3.4), vel: V(), yaw: Math.PI, pitch: 0, hp: 100, mag: 8, res: 24, dbl: 2, nail: 80, syr: 1, ban: 1, mol: 1, regen: 0, heal: 0, hits: 0, h: 1.6, dead: 0, bob: 0, kick: 0, shake: 0, gore: 0, hurtA: 0, sx: 0, sy: 0, roll: 0,
@@ -129,10 +130,11 @@ const boxes = []; function box(x, z, n = 6, p, v) { const y = floorAt(x, z); con
 function med(k, x, z, p, v) { const o = gib(k, p || V(x, floorAt(x, z) + .1, z), v || V(), { r: .05, s: 2.1, wet: 0, snd: 'bone', keep: 1, burst: 0 }); o.b.fric = .9; o.b.bounce = .15; o.med = k; if (k !== 'syr') o.roll.setFromAxisAngle(YU, rnd(3)); else o.roll.setFromEuler(new T.Euler(Math.PI / 2, 0, rnd(3))); o.av.set(0, 0, 0); }
 function pick() { if (P.dead) return; for (const g of [...gibs]) { const p = g.b.p[0], d = Math.hypot(p.x - P.pos.x, p.z - P.pos.z), y = p.y - P.pos.y; if (g.med) { g.av.set(0, 0, 0); if (d < .8 && y < 1 && y > -.6 && P[g.med] < MED[g.med]) { P[g.med]++; sfx('medpick'); killGib(g); } } else if (g.ammo) { g.av.set(0, 0, 0); if (d < .8 && y < 1 && y > -.6 && (P.res < 64 || P.nail < 200)) { P.res = Math.min(64, P.res + g.ammo); P.nail = Math.min(200, P.nail + g.ammo * 4); sfx('pick'); killGib(g); } } else if (g.name === 'heart' && g.t > .7 && d < .5 && y < .5 && P.hp < 100) { P.hp = Math.min(100, P.hp + 15); sfx('eat'); popGib(g, YU); P.heal = .5; } else if (d < .32 && y < .3 && y > -.3 && P.vel.lengthSq() > 1) g.b.push(0, V(P.vel.x * .5, .6, P.vel.z * .5)); } }
 // ───── 배치와 웨이브
+const make = (k, ...a) => k === 'F' ? new Worm(...a) : new Demon(k, ...a);
 let wave = 0, waveT = 0; const wavesOnDie = e => { e.onDie = q => { const p = q.pos.clone(); p.y += .7; if (Math.random() < .7 || P.res + P.mag < 10 && P.nail < 40) box(p.x, p.z, { B: 8, D: 14 }[q.k] || 5, p, V(rnd(1), 2.6, rnd(1))); if (q.k === 'B' && Math.random() < .3) med('mol', 0, 0, p.clone(), V(rnd(1.5), 3, rnd(1.5))); if (q.k === 'D' && Math.random() < .5) med('ban', 0, 0, p.clone(), V(rnd(1.5), 3, rnd(1.5))); }; return e; };
 function populate() {
   for (const b of LV.boxes) box(...b); for (const m of LV.meds) med(...m); if (boss.seen) return;
-  for (const [k, x, z, y] of LV.foes) wavesOnDie(new Demon(k, x, z, y));
+  for (const [k, x, z, y] of LV.foes) wavesOnDie(make(k, x, z, y));
   LV.spawn.map(s => [Math.random(), s]).sort((a, b) => a[0] - b[0]).slice(0, Math.min(loops * 3, 9)).forEach(([, s], i) => { if (Math.hypot(s[0] - P.pos.x, s[1] - P.pos.z) > 9) wavesOnDie(new Demon('CAEBD'[i % 5], ...s, rnd(3))); });
 }
 // ───── 구역 이동: 모두 죽이면 바닥이 찢어지고, 피가 그쪽으로 흐른다. 뛰어내리면 다음 구역
@@ -200,7 +202,7 @@ initDev({
   jump(i, x, z, yaw) { if (P.dead) reset(); if (x === undefined || i !== lvI || exit.go) go(i); if (x === undefined) return; P.pos.set(x, floorAt(x, z), z); P.vel.set(0, 0, 0); Object.assign(P, { yaw, pitch: 0, vy: 0, sm: 0 }); flowT = 0; },
   boss() { if (P.dead) reset(); go(1); for (const e of [...enemies]) e.kill(); const [x, y, z, yaw] = LV.boss.again; P.pos.set(x, y, z); Object.assign(P, { yaw, vy: 0, sm: 0, res: Math.max(40, P.res), nail: Math.max(140, P.nail) }); boss.st = 1; boss.t = 0; boss.seen = 1; exit.call = .2; },
   act(k) { if (k === 'new') newGame(); else if (k === 'fill') { if (P.dead) reset(); Object.assign(P, { hp: 100, mag: 8, dbl: 2, res: 64, nail: 200, syr: 2, ban: 3, mol: 3 }); } else { for (const e of [...enemies]) if (e.mode !== 'rag') e.kill(); if (boss.e) { boss.st = 3; boss.e = null; } if (k === 'exit' && !exit.on) { if (LV.boss) boss.st = 3; openExit(); waveT = 0; } } },
-  spawn(k) { const f = V(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)); for (let d = 5; d > 1; d -= .5) { const p = P.pos.clone().addScaledVector(f, d), y = floorAt(p.x, p.z); if (y < SOLID && Math.abs(y - P.pos.y) < 1.5 && sees(P.eye, V(p.x, y + 1.2, p.z))) { wavesOnDie(new Demon(k, p.x, p.z, P.yaw + Math.PI)).mode = 'hunt'; return; } } },
+  spawn(k) { const f = V(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)); for (let d = 5; d > 1; d -= .5) { const p = P.pos.clone().addScaledVector(f, d), y = floorAt(p.x, p.z); if (y < SOLID && Math.abs(y - P.pos.y) < 1.5 && sees(P.eye, V(p.x, y + 1.2, p.z))) { wavesOnDie(make(k, p.x, p.z, P.yaw + Math.PI)).mode = 'hunt'; return; } } },
   onOpen() { for (const k in key) key[k] = 0; if (locked) document.exitPointerLock(); }, onClose() { startAudio(); started = 1; acc = 0; if (!touch) lock(); }
 });
 // ───── 탭: 꾹 누르면 시간이 느려지고 가진 것들이 둥글게 뜬다. 짧게 누르면 힐템과 무기를 오간다
@@ -256,5 +258,5 @@ let mT = 0; function mood(paused) {
   music({ lv: lvI, heat: h >= 3.5 ? 3 : h >= 1.6 ? 2 : h > 0 ? 1 : 0, boss: boss.st === 1 ? 1 : boss.st === 2 && boss.e?.dying === undefined ? boss.e.open > .4 ? 3 : 2 : 0, dead: P.dead ? 1 : 0, paused: paused ? 1 : 0 });
 }
 function loop(now) { requestAnimationFrame(loop); let dt = Math.min(.1, (now - prev) / 1000 || 0); prev = now; const paused = dev.open || hadLock && !locked && !touch && !P.dead; if (paused || document.hidden) saw(0); stepWheel(); if ((mT -= dt) < 0 || paused) { mT = .15; mood(paused || wh.on); } if (!paused) { if (stop > 0) { stop -= dt; } else { acc += wh.on ? dt * .14 : dt; let n = 0; while (acc >= 1 / 60 && n++ < 4) { sim(1 / 60); acc -= 1 / 60; } if (n > 4) acc = 0; } } draw(dt); }
-initNails(scene); if (!restore()) populate(); await loading; window.__g = { core, cells, bottles, shatter, ignite, throwMol, wh, stepWheel, med, mood, musicState, boss, startBoss, dev, lod: () => lodWorld(P.eye), bones: () => scene.children.filter(o => o.isGroup && o.userData.tris).map(o => [o.visible, o.userData, o.children.length]), go, exit, openExit, LEVELS, lv: () => lvI, flow, dist, floorAt, liquidAt, decal, fly, stuck, pins, pin, P, enemies, gibs, limbs, guts, shoot, sim, draw, key, gun, Demon, trace, swap, stepGun, start: () => { started = 1; }, G, scene, cam, R, reset, box, waves, shots };
+initNails(scene); if (!restore()) populate(); await loading; window.__g = { core, cells, bottles, shatter, ignite, throwMol, wh, stepWheel, med, mood, musicState, boss, startBoss, dev, lod: () => lodWorld(P.eye), bones: () => scene.children.filter(o => o.isGroup && o.userData.tris).map(o => [o.visible, o.userData, o.children.length]), go, exit, openExit, LEVELS, lv: () => lvI, flow, dist, floorAt, liquidAt, decal, fly, stuck, pins, pin, P, enemies, gibs, limbs, guts, shoot, sim, draw, key, gun, Demon, Worm, make, shots, trace, swap, stepGun, start: () => { started = 1; }, G, scene, cam, R, reset, box, waves, shots };
 if (!new URLSearchParams(location.search).has('test')) requestAnimationFrame(loop); window.ready = 1;

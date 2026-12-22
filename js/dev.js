@@ -5,7 +5,7 @@ const PLACES = [ // [이름, 구역, x, z, 방향]. 좌표가 없으면 구역�
   ['도살장 처음부터', 0], ['갈고리 홀', 0, 9, 21.5, PI], ['살점 방', 0, 42, 31.5, -PI / 2],
   ['납골당 처음부터', 1], ['뼈 미로', 1, 9, 16, PI], ['성당', 1, 27, 22.5, -PI / 2], ['피 호수', 1, 35, 39.5, PI], ['화로실', 1, 50.5, 41, 0], ['보스', 'boss'],
   ['뱃속 처음부터', 2], ['위장', 2, 12.5, 26, PI], ['창자', 2, 31, 37.5, -PI / 2], ['허파', 2, 54, 40, 0], ['심장실', 2, 44.5, 18.5, .8]], KEYS = '1234567890QWERT';
-const FOES = [['A', '근접형'], ['B', '원거리형'], ['C', '기는 것'], ['D', '도살자'], ['E', '떠다니는 것']];
+const FOES = [['A', '근접형'], ['B', '원거리형'], ['C', '기는 것'], ['D', '도살자'], ['E', '떠다니는 것'], ['F', '기생충']];
 export function initDev({ jump, act, spawn, boss, onOpen, onClose }) {
   const css = document.createElement('style'); css.textContent = `#dev{position:fixed;inset:0;z-index:9;display:none;align-items:center;justify-content:center;background:#070606b8;color:#f7a02e;font:14px/1.3 "DungGeunMo","NeoDunggeunmo",ui-monospace,monospace;text-shadow:0 0 6px #b81d1699;cursor:default;user-select:none}
 #dev.on{display:flex}#dev>div{columns:3 180px;column-gap:28px;box-sizing:border-box;width:min(94vw,740px);max-height:94vh;overflow:auto;padding:20px;background:#14110f;border:2px solid #5e0b0d}#dev section{break-inside:avoid;padding-bottom:16px}#dev h2{margin:0 0 6px;font:inherit;color:#b81d16}
