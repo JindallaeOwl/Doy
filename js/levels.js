@@ -7,7 +7,7 @@ const near = (P, x, z) => { let b = [99, 0]; for (let i = 0; i < P.length - 1; i
 const rings = (P, gap, w, h, k, a = 0, b = 0) => { const R = []; let s = gap * .5, tot = 0; for (let i = 0; i < P.length - 1; i++) tot += Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]); let at = 0; for (let i = 0; i < P.length - 1; i++) { const dx = P[i + 1][0] - P[i][0], dz = P[i + 1][1] - P[i][1], l = Math.hypot(dx, dz); for (; s < l; s += gap) if (at + s > a && at + s < tot - b) R.push([P[i][0] + dx * s / l, P[i][1] + dz * s / l, Math.atan2(dx, dz), w, h, k]); s -= l; at += l; } return R; };
 export const LEVELS = [
   { // ───── 도살장: 시작 방 → 복도 → 갈고리 홀 → 계단/발코니 → 통로 → 살점 방
-    amb: [.17, .13, .12], start: [9, 0, 3.4, PI], exit: { x: 48, z: 30, y: -.6 }, lid: W.fleshFloor,
+    cp: [[2, 20.5, 15, 41], [40.5, 20, 62, 44]], amb: [.17, .13, .12], start: [9, 0, 3.4, PI], exit: { x: 48, z: 30, y: -.6 }, lid: W.fleshFloor,
     carve({ carve, id, F, C }) {
       carve(5, 2, 13, 9, 0, 3.2, W.tile, W.floor); carve(8, 9, 10, 20, 0, 2.7, W.plate, W.grate);
       carve(6, 13, 8, 16, 0, 2.4, W.concrete, W.floor);
@@ -33,7 +33,7 @@ export const LEVELS = [
     spawn: [[7, 14.5], [4, 22], [24, 38], [7, 39], [21.5, 46], [17.5, 47], [44, 31], [55, 31], [49, 23], [49, 40], [30, 31.5], [15, 22], [20, 26]]
   },
   { // ───── 납골당: 떨어진 구덩이 → 뼈 미로 → 피 수로가 흐르는 성당과 회랑 → 피 호수 → 화로실
-    amb: [.21, .19, .18], start: [9, 8, 7.2, PI], exit: { x: 52, z: 30, y: .6 }, lid: W.plate, boss: { room: [47, 19, 60, 42], again: [54.5, .6, 43.4, 0] },
+    cp: [[4, 17.5, 20, 30], [27, 12, 45, 37], [20, 43.5, 48, 62], [47.5, 19, 62, 41]], amb: [.21, .19, .18], start: [9, 8, 7.2, PI], exit: { x: 52, z: 30, y: .6 }, lid: W.plate, boss: { room: [47, 19, 60, 42], again: [54.5, .6, 43.4, 0] },
     carve({ carve, pool, id, F, C }) {
       const B = W.brick, O = W.bones, S = W.flag, X = (x0, z0, x1, z1, w = B) => carve(x0, z0, x1, z1, SOLID, SOLID, w, 0);
       // 구덩이
@@ -78,7 +78,7 @@ export const LEVELS = [
     spawn: [[9, 14], [5, 18], [18.5, 18], [5, 28], [18.5, 28], [28, 13], [28, 37], [42.5, 13], [35, 21], [35, 31], [35, 10], [23, 51], [46, 55], [35, 57], [54.5, 51.5], [49, 21], [58, 40], [58, 21], [47, 14.5]]
   },
   { // ───── 뱃속: 보스가 뚫고 나온 구멍 아래. 식도 → 산이 고인 위장 → 창자 → 허파 → 심장
-    amb: [.2, .125, .115], start: [10, 8, 8, PI], exit: { x: 37, z: 11, y: -.4 }, lid: W.fleshFloor, acid: 1, soft: 1, bed: W.gut, core: [38.5, 4.7, 12.5],
+    cp: [[4, 27, 23, 48], [28.5, 35, 38, 60], [42, 41, 57, 60], [38, 25, 62, 37], [23, 3, 46, 19.5]], amb: [.2, .125, .115], start: [10, 8, 8, PI], exit: { x: 37, z: 11, y: -.4 }, lid: W.fleshFloor, acid: 1, soft: 1, bed: W.gut, core: [38.5, 4.7, 12.5],
     carve({ carve, pool, id, F, C }) {
       const G = W.gut, L = W.lung, H = W.flesh, B = W.fleshFloor, one = (x, z, ...a) => carve(x, z, x + 1, z + 1, ...a);
       const blob = (cx, cz, rx, rz, f) => { for (let z = Math.floor(cz - rz); z <= cz + rz; z++) for (let x = Math.floor(cx - rx); x <= cx + rx; x++) { const d = Math.hypot((x + .5 - cx) / rx, (z + .5 - cz) / rz); if (d < 1) f(x, z, d); } };

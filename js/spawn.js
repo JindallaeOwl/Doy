@@ -23,6 +23,11 @@ export function roll(lv, id) {
     carry = left; // 남거나 넘친 만큼은 다음 방으로 넘겨 구역 전체의 위험도를 맞춘다
   }); return out;
 }
+// 체크포인트에서 다시 시작할 때: 코앞에 있던 적은 같은 방의 먼 자리로 물린다
+export function retreat(k, x, z, yaw, px, pz) {
+  if (Math.hypot(x - px, z - pz) >= 7) return [k, x, z, yaw]; const ok = room(x, z, 16).map(i => [i % N + .5, Math.floor(i / N) + .5, i]).filter(([a, b, i]) => Math.hypot(a - px, b - pz) >= 7.5 && C[i] - F[i] >= TALL[k] && [1, -1, N, -N].every(e => F[i + e] < SOLID && Math.abs(F[i + e] - F[i]) < .44) && !inExit(a, b, 1) && (liquidAt(a, b) < -90 || k === 'E' || k === 'F'));
+  if (!ok.length) return [k, x, z, yaw]; const [a, b] = ok[Math.floor(R() * ok.length)]; return [k, a, b, yaw];
+}
 export const costOf = L => L.reduce((s, f) => s + COST[f[0]], 0);
 // 아이템: 총량은 그대로 두고, 진행 순서가 비슷한 자리끼리 내용물을 섞은 뒤 그 자리 주변에서 새로 놓을 곳을 고른다
 export function rollItems(lv, far, mix = true) {
