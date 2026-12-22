@@ -8,7 +8,7 @@ const PLACES = [ // [이름, 구역, x, z, 방향]. 좌표가 없으면 구역�
 const FOES = [['A', '근접형'], ['B', '원거리형'], ['C', '기는 것'], ['D', '도살자'], ['E', '떠다니는 것'], ['F', '기생충']];
 export function initDev({ jump, act, spawn, boss, onOpen, onClose }) {
   const css = document.createElement('style'); css.textContent = `#dev{position:fixed;inset:0;z-index:9;display:none;align-items:center;justify-content:center;background:#070606b8;color:#f7a02e;font:14px/1.3 "DungGeunMo","NeoDunggeunmo",ui-monospace,monospace;text-shadow:0 0 6px #b81d1699;cursor:default;user-select:none}
-#dev.on{display:flex}#dev>div{columns:3 180px;column-gap:28px;box-sizing:border-box;width:min(94vw,740px);max-height:94vh;overflow:auto;padding:20px;background:#14110f;border:2px solid #5e0b0d}#dev section{break-inside:avoid;padding-bottom:16px}#dev h2{margin:0 0 6px;font:inherit;color:#b81d16}
+#dev.on{display:flex}#dev>div{columns:3 180px;column-gap:28px;box-sizing:border-box;width:min(94vw,740px);max-height:94vh;overflow:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch;padding:20px;background:#14110f;border:2px solid #5e0b0d}#dev section{break-inside:avoid;padding-bottom:16px}#dev h2{margin:0 0 6px;font:inherit;color:#b81d16}
 #dev button{display:flex;justify-content:space-between;gap:12px;width:100%;padding:6px 8px;border:0;background:none;color:inherit;font:inherit;text-shadow:inherit;text-align:left;cursor:pointer}#dev button:hover,#dev button:focus-visible{outline:0;background:#5e0b0d;color:#ffe79a}#dev i{font-style:normal;color:#887a6c}#dev .t{color:#ffe79a}`;
   document.head.append(css); const el = document.createElement('div'), box = document.createElement('div'), toggles = []; el.id = 'dev'; el.append(box); document.body.append(el);
   const sec = t => { const s = document.createElement('section'), h = document.createElement('h2'); h.textContent = t; s.append(h); box.append(s); return s; };
@@ -24,5 +24,5 @@ export function initDev({ jump, act, spawn, boss, onOpen, onClose }) {
     const d = KEYS.indexOf(/^(?:Digit|Numpad|Key)(.)$/.exec(e.code)?.[1] ?? '-'), B = [...el.querySelectorAll('button')], at = B.indexOf(document.activeElement);
     if (go[d]) { e.preventDefault(); go[d](); } else if (e.code === 'Escape') { e.preventDefault(); close(); } else if (e.code === 'ArrowDown' || e.code === 'ArrowUp') { e.preventDefault(); B[(at + (e.code === 'ArrowDown' ? 1 : -1) + B.length) % B.length].focus(); }
   }, true);
-  for (const k of ['mousedown', 'mouseup', 'wheel']) el.addEventListener(k, e => e.stopPropagation());
+  for (const k of ['mousedown', 'mouseup', 'wheel']) el.addEventListener(k, e => e.stopPropagation()); el.addEventListener('click', e => { if (e.target === el) close(); });
 }
