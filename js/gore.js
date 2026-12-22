@@ -1,7 +1,7 @@
 // 피, 핏자국, 장기, 살점, 창자, 혈관 분출
 import * as T from 'three';
 import { dropMat, decalMat, clayMat, G } from './shaders.js';
-import { ray, light, bounds, liquidAt } from './world.js';
+import { ray, light, bounds, liquidAt, caustic } from './world.js';
 import { Body, bodies } from './physics.js';
 import { innards } from './demons.js';
 import { CLAY as M } from './textures.js';
@@ -85,10 +85,10 @@ function stepVessels(dt) {
 const im = V(), ax = V();
 function stepGibs(dt) {
   for (const o of gibs) {
-    o.t += dt; const p = o.b.p[0], q = o.b.q[0], lq = liquidAt(p.x, p.z); if (lq > -90) { if (p.y < lq && !o.wetIn) { o.wetIn = 1; spray(a.copy(p).setY(lq + .03).clone(), up, 8 + o.r * 90, 2.4, .5, .02); sfx('plop', p, .4 + o.r * 5); } if (p.y < lq) q.lerp(p, .12); } if (o.beat > 0) { o.beat -= dt; const k = o.t * 1.7 % 1; if (k < .1 && !o.bt) { o.bt = 1; o.sq = -.55; o.b.wake(); o.b.push(0, V(rnd(.25), .55, rnd(.25))); spray(p, a.set(rnd(1), 1.3, rnd(1)), 7, 2.4 * Math.min(1, o.beat / 4 + .3), .25, .015); sfx('beat', p, .7); } else if (k > .3) o.bt = 0; }
+    o.t += dt; const p = o.b.p[0], q = o.b.q[0], lq = liquidAt(p.x, p.z); if (lq > -90) { if (p.y < lq && !o.wetIn) { o.wetIn = 1; spray(a.copy(p).setY(lq + .03).clone(), up, 8 + o.r * 90, 2.4, .5, .02, caustic); if (caustic) sfx('hiss', p, .35); sfx('plop', p, .4 + o.r * 5); } if (p.y < lq) { q.lerp(p, .12); if (caustic && !o.med && !o.ammo) { o.melt = (o.melt || 0) + dt; if (Math.random() < dt * 7) drop(a.copy(p).setY(lq + .03), b.set(rnd(.4), rnd(.6, 1.7), rnd(.4)), rnd(.012, .026), 1); } } } if (o.beat > 0) { o.beat -= dt; const k = o.t * 1.7 % 1; if (k < .1 && !o.bt) { o.bt = 1; o.sq = -.55; o.b.wake(); o.b.push(0, V(rnd(.25), .55, rnd(.25))); spray(p, a.set(rnd(1), 1.3, rnd(1)), 7, 2.4 * Math.min(1, o.beat / 4 + .3), .25, .015); sfx('beat', p, .7); } else if (k > .3) o.bt = 0; }
     if (!o.b.sleep) { im.subVectors(p, q).multiplyScalar(60); if (o.b.touch) { ax.crossVectors(o.b.n, im).divideScalar(o.r); o.av.lerp(ax, .5); if (o.wet && (o.trail += im.length() * dt) > .13) { o.trail = 0; decal(a.copy(p).addScaledVector(o.b.n, -o.r), o.b.n, o.r * rnd(.7, 1.3) + .02); } } const l = o.av.length(); if (l > .01) { qt.setFromAxisAngle(a.copy(o.av).divideScalar(l), Math.min(l * dt, 1.2)); o.roll.premultiply(qt); } light(p, o.mats[0].uniforms.uAmb.value, o.mats[0].uniforms.uKey.value); for (const m of o.mats) { m.uniforms.uAmb.value.copy(o.mats[0].uniforms.uAmb.value); m.uniforms.uKey.value.copy(o.mats[0].uniforms.uKey.value); } }
-    o.sq *= Math.exp(-dt * 9); o.g.position.copy(p); o.g.children[0].quaternion.copy(o.roll); if (o.pv) { o.g.children[0].position.copy(o.pv).applyQuaternion(o.roll).negate(); } o.g.scale.set(1 + o.sq * .4, 1 - o.sq * .5, 1 + o.sq * .4);
-  }
+    o.sq *= Math.exp(-dt * 9); o.g.position.copy(p); o.g.children[0].quaternion.copy(o.roll); if (o.pv) { o.g.children[0].position.copy(o.pv).applyQuaternion(o.roll).negate(); } o.g.scale.set(1 + o.sq * .4, 1 - o.sq * .5, 1 + o.sq * .4); if (o.melt) o.g.scale.multiplyScalar(Math.max(.05, 1 - o.melt / 5));
+  } for (let i = gibs.length - 1; i >= 0; i--) if (gibs[i].melt > 4.8) killGib(gibs[i]);
 }
 export function popGib(o, dir) { const p = o.b.p[0].clone(); sfx('burst', p, .8); spray(p, dir, 26, 4, .9, .024); meat(p, a.copy(dir).multiplyScalar(2).clone(), 4, .8); killGib(o); }
 export function stepGore(dt) { stepGibs(dt); for (const g of guts) g.update(); stepVessels(dt); stepDrops(dt); }

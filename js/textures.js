@@ -50,7 +50,7 @@ function bonePile(x, y) {
     }
   } return BP[(y | 0) * 128 + (x | 0)];
 }
-export const WALL = { concrete: 0, plate: 1, tile: 2, floor: 3, flesh: 4, ceil: 5, grate: 6, fleshFloor: 7, step: 8, bones: 9, brick: 10, flag: 11, blood: 12, ember: 13 };
+export const WALL = { concrete: 0, plate: 1, tile: 2, floor: 3, flesh: 4, ceil: 5, grate: 6, fleshFloor: 7, step: 8, bones: 9, brick: 10, flag: 11, blood: 12, ember: 13, acid: 14, gut: 15, lung: 16 };
 export const worldTex = () => arr(128, [
   [(u, v) => { // 0 콘크리트: 이음매, 흘러내린 얼룩
     const p = Math.min(mod(u * 2, 1), 1 - mod(u * 2, 1)), q = Math.min(mod(v * 2, 1), 1 - mod(v * 2, 1)), s = Math.min(p, q) < .018 ? -.25 : 0, f = fbm(u, v, 6, 6, 1, 5), dr = fbm(u, v, 24, 2, 5, 3);
@@ -107,7 +107,19 @@ export const worldTex = () => arr(128, [
   [(u, v) => { // 13 쇠살대 아래의 숯불
     const x = mod(u * 16, 1), y = mod(v * 4, 1), g = x < .34 || y < .1, f = fbm(u, v, 7, 7, 241, 4), c = cell(u, v, 14, 242);
     return g ? { h: .8, r: 'grey', v: .1 + f * .2 } : { h: f * .5, r: 'fire', v: .42 + (f - .5) * 1.1 + (.4 - c[0]) * .5 };
-  }, 1.1]]);
+  }, 1.1],
+  [(u, v) => { // 14 위산: 누런 거품과 기름막
+    const w = fbm(u, v, 4, 4, 251, 4), f = fbm(u + w * .3, v - w * .2, 5, 5, 255, 4), c = cell(u + w * .06, v, 11, 256), b = c[2] > .74 && Math.abs(c[0] - .27) < .06;
+    return { h: f * .8, r: 'sick', v: b ? .92 : .34 + (f - .5) * .9 + (Math.abs(f - .5) < .016 ? .2 : 0) };
+  }, 1.1],
+  [(u, v) => { // 15 내장 벽: 겹겹이 접힌 주름, 번들거리는 점막, 실핏줄
+    const w = fbm(u, v, 3, 3, 261, 4), y = (v * 7 + w * 2.6) % 1, k = 1 - Math.abs(y * 2 - 1), f = fbm(u, v, 14, 14, 264, 3), ve = Math.abs(fbm(u, v, 5, 5, 267, 4) - .5) < .02, ul = cell(u, v, 4, 269), sore = ul[2] > .7 && ul[0] < .2;
+    return sore ? { h: ul[0] * 3 - .3, r: ul[0] < .1 ? 'red' : 'sick', v: .16 + ul[0] * 2 } : { h: st(0, .7, k) * 1.5 + f * .3, r: ve ? 'red' : k > .9 && f > .5 ? 'meat' : 'flesh', v: .1 + st(0, .8, k) * .42 + (f - .5) * .3 + (ve ? .06 : 0) };
+  }, .9],
+  [(u, v) => { // 16 허파: 젖은 분홍 꽈리 송이, 그 위로 갈라지는 핏줄과 그을린 얼룩
+    const w = fbm(u, v, 4, 4, 271, 4), c = cell(u + w * .07, v + w * .07, 16, 272), lobe = cell(u + w * .16, v + w * .12, 3, 278), seam = lobe[1] - lobe[0] < .07, ve = Math.abs(fbm(u, v, 4, 4, 275, 5) - .5) < .024, tar = fbm(u, v, 3, 3, 281, 4), dome = Math.max(0, 1 - c[0] * 1.5);
+    return { h: dome * .75 + w * 1.1 - (seam ? .6 : 0) + (ve ? .3 : 0), r: ve || seam ? 'red' : 'meat', v: seam ? .12 : ve ? .34 : .3 + dome * .3 + (w - .5) * .5 - st(.52, .72, tar) * .34 };
+  }, 1.2]]);
 export const CLAY = { muscle: 0, rot: 1, bone: 2, gore: 3, glow: 4, organ: 5, metal: 6 };
 export const clayTex = () => arr(64, [
   [(u, v) => { const w = fbm(u, v, 3, 3, 101, 3), f = Math.sin((u * 11 + w * 3.2) * 6.283), t = Math.abs(fbm(u, v, 3, 5, 104, 3) - .5) < .03; return { h: f * .22 + w * .5, r: t ? 'bone' : 'flesh', v: (t ? .56 : .5) + f * .085 + (w - .5) * .6 }; }, .7],

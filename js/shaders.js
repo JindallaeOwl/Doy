@@ -14,11 +14,11 @@ const SNAP = `uniform vec2 uRes;vec4 snap(vec4 c,float g){vec2 r=uRes*.5/g;c.xy=
 export const worldMat = new T.ShaderMaterial({
   uniforms: { ...G, uPit: { value: new T.Vector3() } }, glslVersion: T.GLSL3, vertexShader: `${SNAP}${HASH}
 in vec3 aBake,aFl;in vec3 aUV;uniform float uFlick,uTime;out vec3 vL,vP,vN,vUV;flat out float vA;
-void main(){vec3 p=position;if(aUV.z==12.){p.y+=.022*sin(uTime*1.3+p.x*1.7+p.z*.9)+.016*sin(uTime*2.1-p.z*2.3);}if(aUV.z==4.||aUV.z==7.){float s=sin(uTime*1.7+p.x*1.3+p.z*1.1+p.y*2.);p+=.035*s;}
+void main(){vec3 p=position;if(aUV.z==12.||aUV.z==14.){p.y+=.022*sin(uTime*1.3+p.x*1.7+p.z*.9)+.016*sin(uTime*2.1-p.z*2.3);}if(aUV.z==4.||aUV.z==7.||aUV.z>14.5){float s=sin(uTime*1.7+p.x*1.3+p.z*1.1+p.y*2.);p+=.035*s;}
 vL=aBake+aFl*uFlick;vP=p;vN=normal;vUV=aUV;vec4 c=projectionMatrix*viewMatrix*vec4(p,1);gl_Position=snap(c,1.);}`,
   fragmentShader: `precision highp float;precision highp sampler2DArray;uniform sampler2DArray uWorld;uniform float uTime,uFlick;uniform vec3 uPit;in vec3 vL,vP,vN,vUV;out vec4 o;${LIGHT}
-void main(){vec3 u=vUV;float k=floor(uTime*9.)/9.;bool liq=abs(u.z-12.)<.1;if(liq){u.xy+=vec2(sin(k*.7+vP.z*1.3),cos(k*.6+vP.x*1.1))*.022+vec2(0.,k*.012);}
-vec3 t=texture(uWorld,u).rgb;vec3 l=vL+dyn(vP,normalize(vN));if(liq){vec3 v=normalize(cameraPosition-vP);l*=.8+1.1*pow(1.-max(v.y,0.),3.);}if(abs(u.z-13.)<.1&&t.r>t.b*2.2&&t.r>.3)l=vec3(.95)*(.8+.2*uFlick);if(vP.y<uPit.y-.08&&all(greaterThan(vP.xz,uPit.xz-.09))&&all(lessThan(vP.xz,uPit.xz+3.09)))t*=exp((vP.y-uPit.y)*.95);o=vec4(fog(t*band(l)*1.45,distance(vP,cameraPosition)),1);}`
+void main(){vec3 u=vUV;float k=floor(uTime*9.)/9.;bool acid=abs(u.z-14.)<.1,liq=acid||abs(u.z-12.)<.1;if(liq){u.xy+=vec2(sin(k*.7+vP.z*1.3),cos(k*.6+vP.x*1.1))*.022+vec2(0.,k*.012);}
+vec3 t=texture(uWorld,u).rgb;vec3 l=vL+dyn(vP,normalize(vN));if(liq){vec3 v=normalize(cameraPosition-vP);l*=.8+1.1*pow(1.-max(v.y,0.),3.);}if(acid)l=max(l,vec3(.5,.55,.4))*(.92+.08*sin(k*2.+vP.x+vP.z));if(abs(u.z-13.)<.1&&t.r>t.b*2.2&&t.r>.3)l=vec3(.95)*(.8+.2*uFlick);if(vP.y<uPit.y-.08&&all(greaterThan(vP.xz,uPit.xz-.09))&&all(lessThan(vP.xz,uPit.xz+3.09)))t*=exp((vP.y-uPit.y)*.95);o=vec4(fog(t*band(l)*1.45,distance(vP,cameraPosition)),1);}`
 });
 const CLAYV = `${SNAP}${HASH}in vec4 aCol;in float aMat;uniform float uSeed,uWob,uGrid;out vec3 vO,vC,vW;out vec3 vN;flat out float vM;out float vAO;
 #ifdef BONES

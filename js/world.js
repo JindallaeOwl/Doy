@@ -12,6 +12,7 @@ export const floorAt = (x, z) => F[id(Math.floor(x), Math.floor(z))], ceilAt = (
 function carve(x0, z0, x1, z1, f, c, w, fl, ce = W.ceil) { for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) { const i = id(x, z); F[i] = f; C[i] = c; TX[i] = [w, fl, ce]; } }
 export const LQ = new Float32Array(N * N).fill(-99); // 액체 표면 높이
 export const liquidAt = (x, z) => LQ[id(Math.floor(x), Math.floor(z))];
+export let caustic = 0; let soft = 0; // 산성 액체인가, 벽이 살인가
 export const LIGHTS = []; let AMB = [.17, .13, .12];
 export function ray(o, d, max = 60) { // DDA. 바닥·천장·벽에 닿은 지점을 돌려준다
   let x = Math.floor(o.x), z = Math.floor(o.z), t = 0, n = [0, 0, 0]; const sx = d.x > 0 ? 1 : -1, sz = d.z > 0 ? 1 : -1;
@@ -55,12 +56,12 @@ export function light(p, amb, key) {
   amb.set(VL[i] + VL[i + 3] * f, VL[i + 1] + VL[i + 4] * f, VL[i + 2] + VL[i + 5] * f); if (key) key.set(VL[i + 6], VL[i + 7], VL[i + 8]);
 }
 // 구역 불러오기. 한 번 구운 구역은 보관했다가 그대로 되살린다
-const cache = new Map(); let cur = null, ex = null;
+let LIQ = W.blood; const cache = new Map(); let cur = null, ex = null;
 export function loadLevel(scene, lv) {
-  if (cur) cur.mesh.visible = cur.lid.visible = cur.bones.visible = false; LIGHTS.length = 0; LIGHTS.push(...lv.lights); AMB = lv.amb; ex = lv.exit; worldMat.uniforms.uPit.value.set(ex.x, ex.y, ex.z); cur = cache.get(lv);
+  if (cur) cur.mesh.visible = cur.lid.visible = cur.bones.visible = false; caustic = lv.acid ? 1 : 0; soft = lv.soft ? 1 : 0; LIQ = lv.acid ? W.acid : W.blood; LIGHTS.length = 0; LIGHTS.push(...lv.lights); AMB = lv.amb; ex = lv.exit; worldMat.uniforms.uPit.value.set(ex.x, ex.y, ex.z); cur = cache.get(lv);
   if (cur) { F.set(cur.F); C.set(cur.C); LQ.set(cur.LQ); VL.set(cur.VL); cur.mesh.visible = cur.lid.visible = cur.bones.visible = true; setLid(0); return; }
   F.fill(SOLID); C.fill(SOLID); LQ.fill(-99); VL.fill(0); for (let i = 0; i < N * N; i++) TX[i] = [0, 3, 5];
-  const pool = (x0, z0, x1, z1, f, l, c, w, ce) => { for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) { const i = id(x, z), o = TX[i]; carve(x, z, x + 1, z + 1, f, c ?? C[i], w ?? o[0], W.flag, ce ?? o[2]); LQ[i] = l; } };
+  const pool = (x0, z0, x1, z1, f, l, c, w, ce) => { for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) { const i = id(x, z), o = TX[i]; carve(x, z, x + 1, z + 1, f, c ?? C[i], w ?? o[0], lv.bed ?? W.flag, ce ?? o[2]); LQ[i] = l; } };
   lv.carve({ carve, pool, id, F, C }); for (let i = 0; i < N * N; i++) if (LQ[i] <= F[i]) LQ[i] = -99;
   BW.length = 0; setExit(1); const mesh = buildWorld(scene), bones = buildBones(BW, bakeAt); scene.add(bones); setExit(0); const lid = buildLid(scene, lv.lid); cur = { mesh, lid, bones, F: F.slice(), C: C.slice(), LQ: LQ.slice(), VL: VL.slice() }; cache.set(lv, cur);
 }
@@ -82,8 +83,8 @@ export function setLid(t) { // t: 0 닫힘 → 1 완전히 젖혀짐
 const BW = []; // 입체 뼈를 박을 벽 칸
 // 납골 벽은 면이 안쪽으로 불규칙하게 꺼진다. 위치만의 함수라 이웃한 면끼리 벌어지지 않는다
 function relief(p) {
-  let x = 0, z = 0, b = 0, o = 0; for (const a of [-.02, .02]) for (const c of [-.02, .02]) { const i = id(Math.floor(p.x + a), Math.floor(p.z + c)); if (F[i] === SOLID) continue; o++; x += Math.sign(a); z += Math.sign(c); if (TX[i][0] === W.bones) b++; }
-  if (!b || b < o) return null; const s = Math.sin(p.x * 5.1 + p.y * 3.7) * Math.sin(p.z * 4.7 - p.y * 4.3 + p.x) + Math.sin(p.y * 7.9 + p.x * 2.3 + p.z * 3.1), h = .02 + .075 * Math.max(0, 1 + s * .75), l = Math.hypot(x, z) || 1; return [-x / l * h, -z / l * h, h];
+  let x = 0, z = 0, b = 0, o = 0; for (const a of [-.02, .02]) for (const c of [-.02, .02]) { const i = id(Math.floor(p.x + a), Math.floor(p.z + c)); if (F[i] === SOLID) continue; o++; x += Math.sign(a); z += Math.sign(c); if (TX[i][0] === W.bones || soft) b++; }
+  if (!b || b < o) return null; if (soft) { const s = Math.sin(p.x * 1.9 + p.y * 1.3) * Math.sin(p.z * 2.1 - p.y * 1.7) + .6 * Math.sin(p.y * 4.3 + p.x * 1.1 + p.z * 1.4), h = .24 * Math.min(1, Math.max(0, .5 + s * .5)), l = Math.hypot(x, z) || 1; return [-x / l * h, -z / l * h, h]; } const s = Math.sin(p.x * 5.1 + p.y * 3.7) * Math.sin(p.z * 4.7 - p.y * 4.3 + p.x) + Math.sin(p.y * 7.9 + p.x * 2.3 + p.z * 3.1), h = .02 + .075 * Math.max(0, 1 + s * .75), l = Math.hypot(x, z) || 1; return [-x / l * h, -z / l * h, h];
 }
 function buildWorld(scene) {
   const P = [], NN = [], U = [], B = [], L = [], I = [], a = new T.Vector3(), fl = new T.Vector3(), q = new T.Vector3();
@@ -92,18 +93,18 @@ function buildWorld(scene) {
     for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
       q.copy(o).addScaledVector(u, i / nu).addScaledVector(v, j / nv); const d = rl && j && j < nv ? relief(q) : null; P.push(q.x + (d ? d[0] : 0), q.y, q.z + (d ? d[1] : 0)); NN.push(n.x, n.y, n.z); const [s1, t1] = uv(q); U.push(s1 / 4, t1 / 4, tx);
       const w = q.clone().addScaledVector(n, .03).addScaledVector(u, (i / nu < .5 ? .02 : -.02) / lu).addScaledVector(v, (j / nv < .5 ? .02 : -.02) / lv); bakeAt(w, n, a, fl);
-      let ao = tx === W.bones ? .8 - (d ? d[2] * 2.2 : 0) : 1; for (const [dx, dz] of [[.35, 0], [-.35, 0], [0, .35], [0, -.35]]) { const f2 = floorAt(w.x + dx, w.z + dz), c2 = ceilAt(w.x + dx, w.z + dz); if (w.y < f2 - .05 || w.y > c2 + .05) ao -= .16; } if (!n.y) { if (w.y - floorAt(w.x, w.z) < .1 || ceilAt(w.x, w.z) - w.y < .1) ao -= .3; }
+      let ao = tx === W.bones ? .8 - (d ? d[2] * 2.2 : 0) : soft && d ? 1.08 - d[2] * 2 : 1; for (const [dx, dz] of [[.35, 0], [-.35, 0], [0, .35], [0, -.35]]) { const f2 = floorAt(w.x + dx, w.z + dz), c2 = ceilAt(w.x + dx, w.z + dz); if (w.y < f2 - .05 || w.y > c2 + .05) ao -= .16; } if (!n.y) { if (w.y - floorAt(w.x, w.z) < .1 || ceilAt(w.x, w.z) - w.y < .1) ao -= .3; }
       B.push(a.x * ao, a.y * ao, a.z * ao); L.push(fl.x * ao, fl.y * ao, fl.z * ao);
     }
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const k = s + j * (nu + 1) + i, m = k + nu + 1; I.push(k, k + 1, m + 1, k, m + 1, m); }
   }, V = (x, y, z) => new T.Vector3(x, y, z);
   for (let z = 1; z < N - 1; z++) for (let x = 1; x < N - 1; x++) {
     const i = id(x, z); if (F[i] === SOLID) continue; const f = F[i], c = C[i], [w, tf, tc] = TX[i];
-    quad(V(x, f, z + 1), V(1, 0, 0), V(0, 0, -1), V(0, 1, 0), p => [p.x, p.z], tf); if (LQ[i] > -90) quad(V(x, LQ[i], z + 1), V(1, 0, 0), V(0, 0, -1), V(0, 1, 0), p => [p.x, p.z], W.blood); quad(V(x, c, z), V(1, 0, 0), V(0, 0, 1), V(0, -1, 0), p => [p.x, p.z], tc);
+    quad(V(x, f, z + 1), V(1, 0, 0), V(0, 0, -1), V(0, 1, 0), p => [p.x, p.z], tf); if (LQ[i] > -90) quad(V(x, LQ[i], z + 1), V(1, 0, 0), V(0, 0, -1), V(0, 1, 0), p => [p.x, p.z], LIQ); quad(V(x, c, z), V(1, 0, 0), V(0, 0, 1), V(0, -1, 0), p => [p.x, p.z], tc);
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const j = id(x + dx, z + dz), n = V(-dx, 0, -dz), o = V(x + (dx > 0 ? 1 : 0), 0, z + (dz > 0 ? 1 : 0)), u = V(-dz, 0, dx); if (dx < 0) o.z += 1, u.set(0, 0, -1); if (dx > 0) u.set(0, 0, 1); if (dz > 0) o.x += 1, u.set(-1, 0, 0); if (dz < 0) u.set(1, 0, 0);
       const uv = p => [dx ? p.z : p.x, p.y]; const f2 = F[j], c2 = C[j];
-      if (f2 > f) { const top = Math.min(f2, c); const step = f2 < SOLID && f2 - f < .5; quad(V(o.x, f, o.z), u, V(0, top - f, 0), n, uv, f2 === SOLID ? w : step && w !== W.flesh ? W.step : TX[j][0], f2 === SOLID); if (!step && (f2 === SOLID ? w : TX[j][0]) === W.bones) BW.push({ o: V(o.x, f, o.z), u: u.clone(), n: n.clone(), h: top - f }); }
+      if (f2 > f) { const top = Math.min(f2, c); const step = f2 < SOLID && f2 - f < .5; quad(V(o.x, f, o.z), u, V(0, top - f, 0), n, uv, f2 === SOLID ? w : step && w !== W.flesh && !soft ? W.step : TX[j][0], f2 === SOLID); if (!step && (f2 === SOLID ? w : TX[j][0]) === W.bones) BW.push({ o: V(o.x, f, o.z), u: u.clone(), n: n.clone(), h: top - f }); }
       if (f2 < SOLID && c2 < c) quad(V(o.x, Math.max(c2, f), o.z), u, V(0, c - Math.max(c2, f), 0), n, uv, w);
     }
     q.set(x + .5, Math.min((inExit(x + .5, z + .5) ? ex.y : f) + 1.1, c - .2), z + .5); bakeAt(q, null, a, fl); const k = V(0, .25, 0); for (const l of LIGHTS) { const d = V(l[0] - q.x, l[1] - q.y, l[2] - q.z), r = d.length(); if (r < l[6]) k.addScaledVector(d.divideScalar(r), (1 - r / l[6]) ** 2); } k.normalize(); VL.set([a.x, a.y, a.z, fl.x, fl.y, fl.z, k.x, k.y, k.z], i * 9);
