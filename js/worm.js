@@ -79,11 +79,12 @@ export class Worm {
     return best;
   }
   hurt(h, d, dmg, k = 1) {
-    const u = h.m.material.uniforms; addHole(u, h.l, rnd(.028, .042)); u.uBlood.value = Math.min(.6, u.uBlood.value + .06); spray(h.p, t1.copy(d).negate().clone(), 4, 2.8, .8, .021); spray(h.p, d, 4, 5, .4, .022); if (Math.random() < .25) spray(h.p, UP, 3, 2, .9, .02, 1); if (Math.random() < dmg / 70) meat(h.p, V(-d.x * 2, 1.5, -d.z * 2), 1, .8);
+    const u = h.m.material.uniforms; if (!h.blunt) addHole(u, h.l, rnd(.028, .042)); u.uBlood.value = Math.min(.6, u.uBlood.value + .06); spray(h.p, t1.copy(d).negate().clone(), 4, 2.8, .8, .021); spray(h.p, d, 4, 5, .4, .022); if (Math.random() < .25) spray(h.p, UP, 3, 2, .9, .02, 1); if (Math.random() < dmg / 70) meat(h.p, V(-d.x * 2, 1.5, -d.z * 2), 1, .8);
     this.wp = k; const i = h.n[0] === 's' ? +h.n.slice(1) : -1; const lf = Math.max(0, i < 0 ? this.hh : this.h[i]); if (i < 0) this.hh -= dmg; else this.h[i] -= dmg; this.hp -= Math.min(dmg, lf) * (i < 0 ? 1.15 : .8); // 이미 터진 마디를 더 쏴도 몸 전체가 닳지는 않는다
     if (this.mode === 'rag') { this.b.wake(); this.b.push(Math.max(1, i < 0 ? this.n : i), t1.copy(d).multiplyScalar(1.4 * k)); } else { this.flv.x += d.dot(this.fwd) * .9 * k; this.flv.z += d.dot(this.side) * .9 * k; this.pop = (this.pop || 0) + dmg; }
     if ((i < 0 ? this.hh : this.h[i]) <= 0 && (this.wr === undefined || i >= 0 && (this.wr < 0 || i < this.wr))) { this.wr = i; this.wd = d.clone(); }
   }
+  shove(d, f) { if (this.mode === 'rag') { this.b.pushAll(V(d.x * 4 * f, 2 * f, d.z * 4 * f)); return; } this.act = null; this.stun = Math.max(this.stun, .6); this.flv.x += d.dot(this.fwd) * 7 * f; this.flv.z += d.dot(this.side) * 7 * f; }
   after(d, saw) {
     if (!saw) sfx('hitw', this.R[this.n], .8); const w = this.wr, wd = this.wd; this.wr = undefined; if (w !== undefined && (w >= 0 ? w < this.n : this.has('hd') || this.has('mw'))) this.cutAt(w, wd); if (this.mode === 'rag') { this.tick = 9; return; } this.wake(); if (this.hp <= 0 || this.n < 3) return this.die(d);
     if (this.t - (this.pt || -9) > (saw ? .6 : .25)) { this.pt = this.t; sfx('painF', this.R[this.n]); } if (this.pop > 34) { this.pop = 0; if (this.act !== 'bite' || this.at2 < .4) { this.act = null; this.stun = Math.max(this.stun, .35); } }

@@ -120,7 +120,7 @@ export class Demon {
   hurt(h, d, dmg, k = 1) { // 탄환 하나
     this.big = k > 1.1; const w = this.wp = k >= 1 ? 'shot' : k > .3 ? 'nail' : 'saw', now = G.uTime.value; if (!this.imp || now - this.imp.t > .06) this.imp = { t: now, f: 0, p: V(), n: 0 }; this.imp.f += dmg; this.imp.p.add(h.p); this.imp.n++; this.clean = w === 'nail';
     this.jolt(h.p, d, (w === 'saw' ? .012 : w === 'nail' ? .1 : .05) * dmg / 13);
-    const n = h.n, big = this.like === 'B' ? 1.15 : 1; this.hole(n, h.l, rnd(.03, .046) * big); const u = h.m.material.uniforms; u.uBlood.value = Math.min(.62, u.uBlood.value + .07); this.reveal(n);
+    const n = h.n, big = this.like === 'B' ? 1.15 : 1; if (!h.blunt) this.hole(n, h.l, rnd(.03, .046) * big); const u = h.m.material.uniforms; u.uBlood.value = Math.min(.62, u.uBlood.value + .07); if (!h.blunt) this.reveal(n);
     spray(h.p, t1.copy(d).multiplyScalar(-1).clone(), 3, 2.6, .8, .019); spray(h.p, d, 4, 5.5, .35, .023); if (this.like === 'B' && Math.random() < .3) spray(h.p, t1.copy(d).multiplyScalar(-1).clone(), 2, 2, .8, .02, 1);
     const key = n === 'jw' ? 'hd' : n.startsWith('hn') ? 'aL' + n[2] : n.startsWith('ft') ? 'tL' + n[2] : n; this.h[key] -= dmg * (n === 'hd' ? 1.35 : 1); this.hp -= dmg * (key === 'hd' ? 1.6 : key[0] === 'a' || key[0] === 't' ? .55 : 1);
     if (this.mode === 'rag') { this.b.wake(); let bi = 0, bd = 9; this.b.p.forEach((p, i) => { const q = p.distanceTo(h.p); if (q < bd && !this.b.off[i]) { bd = q; bi = i; } }); this.b.push(bi, t1.copy(d).multiplyScalar(1.1 * k)); }
@@ -132,6 +132,15 @@ export class Demon {
   }
   jolt(p, d, f) { // 맞은 자리에 가까운 관절일수록 총알 방향으로 크게 튕긴다
     if (this.mode === 'rag') return; this.kv ||= this.J.map(() => V()); f *= LIGHT[this.k]; for (let i = 1; i < 17; i++) { const r = this.R[i].distanceTo(p), w = Math.exp(-r * r * 9); if (w > .03) { const v = this.kv[i]; v.addScaledVector(d, f * w * 1.7); v.y += f * w * .35; if (v.length() > .42) v.setLength(.42); } } this.kon = 1;
+  }
+  shove(d, f) { // 발차기: 주저앉히고 밀쳐낸다. 무거울수록 덜 밀린다
+    const s = f * LIGHT[this.k]; if (this.mode === 'rag') { this.b.pushAll(V(d.x * 5.5 * s, 2.2 * s, d.z * 5.5 * s)); this.b.push(W, V(d.x * 3 * s, 1.5 * s, d.z * 3 * s)); return; }
+    this.kb = V(d.x, 0, d.z).multiplyScalar(9.5 * s); this.kbd = 0; this.air = 0; if (this.act !== 'charge' || this.at < .74) this.act = null; this.stun = Math.max(this.stun, this.D.charge ? .3 : .55); this.cool = Math.max(this.cool, .5); this.flv.x += d.dot(this.fwd) * 5 * s; this.tick = 9;
+  }
+  slide(dt) { // 밀려나다 벽에 부딪히면 그 속도만큼 다친다
+    const v = this.kb, ox = this.pos.x, oz = this.pos.z, sp = v.length(); walk(this.pos, v.x * dt, v.z * dt, this.mode === 'crawl' ? .25 : this.D.r, this.pos.y, this.mode === 'crawl' ? .6 : 1.6); const go = Math.hypot(this.pos.x - ox, this.pos.z - oz);
+    if (sp > 3.2 && go < sp * dt * .45) { const d = v.clone().normalize(), at = this.R[W].clone(), h = ray(at, d, 1.6); this.kb = null; sfx('slamw', at, 1.2); sfx('crack', at, .8); spray(at, d, 26, 4.5, .9, .025); if (h) decal(h.p, h.n, rnd(.4, .6), 1); this.flv.x -= d.dot(this.fwd) * 7; this.stun = Math.max(this.stun, .9); this.hp -= sp * 3.4; this.imp = null; if (this.hp <= 0) this.die(d.negate().multiplyScalar(.4)); return; }
+    v.multiplyScalar(Math.exp(-dt * 5.5)); if (sp < .4) this.kb = null;
   }
   flinch(dt) { if (!this.kon) return; const J = this.J, L = CHAIN.map(([a, b]) => J[a].distanceTo(J[b])); let m = 0; J.forEach((j, i) => { const v = this.kv[i]; j.add(v); v.multiplyScalar(Math.exp(-dt * 7.5)); m = Math.max(m, v.lengthSq()); }); CHAIN.forEach(([a, b], q) => { t1.subVectors(J[b], J[a]).setLength(L[q]); J[b].copy(J[a]).add(t1); }); if (m < 1e-4) this.kon = 0; }
   after(d, saw) { // 한 발의 탄환을 모두 처리한 뒤 파괴와 사망을 정산
@@ -195,6 +204,7 @@ export class Demon {
     this.flv.addScaledVector(this.fl, -170 * dt).multiplyScalar(Math.exp(-dt * 13)); this.fl.addScaledVector(this.flv, dt); this.fl.x = clamp(this.fl.x, -.8, .8); this.fl.y = clamp(this.fl.y, -.9, .9); this.fl.z = clamp(this.fl.z, -.5, .5); this.stun -= dt; this.cool -= dt; if (this.panic > 0) this.panic -= dt; if ((this.tiltT -= dt) < 0) { this.tiltT = rnd(.25, 1.7); this.tilt.set(Math.random() < .55 ? rnd(.55) : 0, rnd(.6), 0); }
     if (this.doom !== undefined && (this.doom -= dt) <= 0) return this.die(V().copy(this.fwd).multiplyScalar(rnd(1)), 1);
     const eye = V(this.pos.x, this.pos.y + 1.4, this.pos.z), to = V().subVectors(pl.eye, eye), d = Math.hypot(to.x, to.z), dy = Math.abs(to.y); let vis = false; if (d < 26 && !pl.dead) { if ((this.visT = (this.visT || 0) - dt) < 0) { this.visT = .15; this.vis = sees(eye, pl.eye); } vis = this.vis; }
+    if (this.kb) { this.slide(dt); if (this.mode === 'rag') return; }
     this.look = this.mode !== 'sleep' ? pl.eye : null; const want = V(), crawl = this.mode === 'crawl', D = this.D;
     if (this.mode === 'sleep') { if (!blind && vis && d < 17) this.wake(); }
     else if (this.act) { this.at += dt; const A = this.act, end = KEY[A].at(-1)[0]; if (this.at < HITT[A] - .1) this.turn(to, 5, dt); if (A === 'leap' && this.at > .4 && this.at < .84) { const u = (this.at - .4) / .44; this.air = Math.sin(u * Math.PI) * .62; walk(this.pos, this.lv.x * dt, this.lv.z * dt, D.r, this.pos.y); } else this.air = 0; if (A === 'slash' && this.at > .44 && this.at < .56) walk(this.pos, this.fwd.x * 3.2 * dt, this.fwd.z * 3.2 * dt, D.r, this.pos.y);

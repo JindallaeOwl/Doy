@@ -88,7 +88,23 @@ vec2 molMap(vec3 p){vec2 r=vec2(1e9,0.);vec3 q=toolL(p),el=toolL(vec3(.27,-.66,-
   {bool up=lid>.3&&zip<.01;r=mi(r,grip(l+vec3(0,0,.014),.017,e+vec3(0,0,.014),up?vec3(.028,.024,.034):vec3(.028,.026,.024),up?vec3(.006,.012,.084):vec3(-.004,.022,.054)));}}
  return r;}
 float flame(vec2 q,float s,float seed){q/=s;q.x+=(ns(vec3(q.y*3.2-seed*2.,seed*3.,1.))-.5)*.55*clamp(q.y+.1,0.,1.);float w=.3*sqrt(max(0.,(q.y+.16)*1.6))*(1.-smoothstep(.1,1.05,q.y))+.001;float k=1.-abs(q.x)/w;if(q.y<-.16||q.y>1.05)return -1.;return k*(1.-.62*max(q.y,0.))+(ns(vec3(q*7.,seed*5.))-.5)*.7;}
-vec2 medMap(vec3 p){if(med>2.5)return molMap(p);vec2 r=vec2(1e9,0.);if(armv>.01)r=mi(r,bareArm(p));if(hid>.5)return r;
+// 발차기: 엉덩이(ax,ay), 무릎(lx,ly,lz), 발목(tx,ty,tz). ta는 발끝을 젖힌 정도
+vec3 bootL(vec3 p){vec3 A=vec3(tx,ty,tz),a=normalize(A-vec3(lx,ly,lz)),u=vec3(la,1.,.25+ta),t=normalize(u-a*dot(u,a)),s=cross(a,t);p-=A;return vec3(dot(p,s)*.86,dot(p,t),dot(p,a));} // x: 옆, y: 발끝, z: 밑창
+vec2 legMap(vec3 p){vec3 q=bootL(p),k=bootL(vec3(lx,ly,lz)),h=bootL(vec3(ax,ay,.12));vec2 r=vec2(1e9,0.);float al=q.z/k.z;
+ float w=.05+.007*smoothstep(-.02,.12,q.y)-.012*smoothstep(.13,.2,q.y);
+ float b=cap(q,vec3(0,-.012,-.2),vec3(0,-.008,.0),.063,.055);b=sm(b,cap(q,vec3(0,-.03,.045),vec3(0,.05,.03),.045,.049),.04);b=sm(b,ell(q-vec3(.0,.115,.05),vec3(.051,.085,.036)),.045);
+ b+=.0016*sin(q.y*150.+q.x*30.)*smoothstep(.0,.05,q.y)*(1.-smoothstep(.09,.13,q.y))+.0022*sin(q.z*110.+q.x*40.)*smoothstep(-.02,-.06,q.z);r=mi(r,vec2(b,17.));
+ r=mi(r,vec2(max(cap(q,vec3(0,-.012,-.215),vec3(0,-.012,-.19),.069,.067),abs(q.z+.203)-.014)-.002,17.));
+ r=mi(r,vec2(max(ell(q-vec3(0,.12,.05),vec3(.056,.088,.041)),.125-q.y)-.001,5.)); // 쇠 앞코
+ float so=max(length(vec2(q.x,q.y-clamp(q.y,-.03,.15)))-w-.006,abs(q.z-.083)-.013);so=max(so,-max(abs(mod(q.y,.034)-.017)-.006,.086-q.z));r=mi(r,vec2(so,9.));
+ r=mi(r,vec2(max(length(vec2(q.x,q.y+.03))-.053,abs(q.z-.097)-.014),9.));
+ for(int i=0;i<6;i++){float f=float(i),z=-.165+f*.032,y=.052+.022*smoothstep(3.,5.5,f);float sg=mod(f,2.)*2.-1.;r=mi(r,vec2(cap(q,vec3(-.026,y-.004,z-.008*sg),vec3(.026,y-.004,z+.008*sg),.0045,.0045),13.));for(int j=0;j<2;j++){float x=j==0?-.029:.029;r=mi(r,vec2(length(q-vec3(x,y-.007,z))-.0065,6.));}}
+ for(int i=0;i<2;i++){float z=i==0?-.12:-.05;float st=max(abs(length(q.xy-vec2(0,-.01))-.0655)-.003,abs(q.z-z)-.009);r=mi(r,vec2(max(st,q.y-.03),9.));r=mi(r,vec2(bx(q-vec3(.064,-.004,z),vec3(.004,.013,.013),.002),5.));}
+ // 바지: 부츠에 밀어 넣어 부풀고, 무릎에 가죽을 덧댔다
+ vec3 c=normalize(k),e=vec3(0,-.012,-.2);float n1=ns(p*26.+sd),L=length(k-e);float t=clamp(dot(q-e,k-e)/(L*L),0.,1.);
+ float g=cap(q,e+c*.03,k,.078,.083);g-=.007*sin(t*30.+n1*4.)*(1.-t)+.004*n1;g=sm(g,cap(q,k,h,.086,.118)-.007*sin(dot(q-k,normalize(h-k))*46.+n1*4.),.05);r=mi(r,vec2(g*.8,4.));
+ vec3 kn=q-k;float pad=max(ell(kn-normalize(vec3(0,1,-.35))*.032,vec3(.066,.074,.078)),-1.);r=mi(r,vec2(pad*.9,17.));return r;}
+vec2 medMap(vec3 p){if(med>3.5)return legMap(p);if(med>2.5)return molMap(p);vec2 r=vec2(1e9,0.);if(armv>.01)r=mi(r,bareArm(p));if(hid>.5)return r;
  vec3 q=toolL(p),el=toolL(vec3(.27,-.66,-.27));
  if(med<1.5){float top=.066+.06*(1.-plug);
   r=mi(r,vec2(cyl(q,.0178,-.14,.062),15.));r=mi(r,vec2(cyl(q,.0205,-.148,-.134)-.001,5.));r=mi(r,vec2(cyl(q,.0205,.056,.066)-.001,5.));r=mi(r,vec2(bx(q-vec3(0,0,.062),vec3(.034,.011,.0035),.002),5.));
@@ -205,6 +221,7 @@ void main(){vec2 uv=(gl_FragCoord.xy-vec2(.5,.5)*R)/R.y;uv.y-=.0;
   else if(m==14){al=mix(vec3(.45,.02,.02),vec3(.7,.1,.06),f);sp=1.2;gl=30.;}
   else if(m==15){vec3 q=toolL(p);float top=-.132+.16*(1.-plug);al=q.z<top?vec3(.5,.62,.12)*(.8+.5*f):vec3(.36,.35,.32);al*=.75+.35*step(.0028,abs(mod(q.z,.013)-.0065));sp=1.4;gl=40.;if(q.z>top&&q.z<top+.012)al=vec3(.06);}
   else if(m==16){vec3 q=toolL(p);float lv=.028+.006*sin(q.x*50.+sd);al=q.z<lv?mix(vec3(.62,.3,.05),vec3(.34,.13,.02),smoothstep(.0,.034,abs(q.x))):vec3(.2,.15,.07);if(abs(q.z-lv)<.002)al=vec3(.85,.55,.2);al*=.8+.4*f;if(q.z>-.06&&q.z<.018&&abs(q.x+.004)<.027+.004*ns(q*200.)){al=mix(vec3(.42,.36,.25),vec3(.27,.2,.12),f2*1.2);if(length(vec2(q.x+.004,q.z+.02)*vec2(1.,.8))<.012)al=vec3(.4,.04,.03);}sp=1.5;gl=36.;}
+  else if(m==17){al=mix(vec3(.09,.055,.038),vec3(.25,.15,.095),f*1.15);al=mix(al,vec3(.42,.3,.2),smoothstep(.55,.7,fb(g*vec3(60.,46.,60.)+2.))*.6);sp=.75;gl=16.;}
   else if(m==6){al=vec3(.62,.46,.2)*(.7+.5*f);sp=1.;}
   else {al=vec3(.5,.06,.04);sp=.3;}
   // 말라붙은 피

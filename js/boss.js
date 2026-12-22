@@ -74,7 +74,7 @@ export class Boss {
     return best;
   }
   hurt(h, d, dmg, k = 1) {
-    if (this.dying !== undefined) { spray(h.p, d, 3, 3, .7, .024); return; } const n = h.n, key = KEY[n], u = h.m.material.uniforms, back = t1.copy(d).negate().clone(); this.wp = k; addHole(u, h.l, rnd(.016, .026) * (k < .3 ? .7 : 1.3)); u.uBlood.value = Math.min(.55, u.uBlood.value + (key ? .012 : .004)); this.sound = h.p;
+    if (this.dying !== undefined) { spray(h.p, d, 3, 3, .7, .024); return; } const n = h.n, key = KEY[n], u = h.m.material.uniforms, back = t1.copy(d).negate().clone(); this.wp = k; if (!h.blunt) addHole(u, h.l, rnd(.016, .026) * (k < .3 ? .7 : 1.3)); u.uBlood.value = Math.min(.55, u.uBlood.value + (key ? .012 : .004)); this.sound = h.p;
     if (n[0] === 'r') { for (let i = 0; i < 2; i++) drop(h.p, V(back.x * 3 + rnd(1.5), rnd(1, 3), back.z * 3 + rnd(1.5)), .014, 2); if (Math.random() < .3) sfx('bone', h.p, .8); return; } // 닫힌 갈비뼈는 튕겨낸다
     spray(h.p, back, 4, 3, .8, .024); spray(h.p, d, 3, 4, .5, .024); if (Math.random() < dmg / 90) meat(h.p, V(back.x * 3, 2, back.z * 3), 1, 1.4); if (!key) return; const was = this.h[key]; this.h[key] -= dmg; const v = clamp(dmg / 16, 0, 1) * .16; this.flv.x += d.dot(this.fwd) * v; this.flv.z += d.dot(this.side) * v;
     if (was > HP[key] / 2 && this.h[key] <= HP[key] / 2) { meat(h.p, V(back.x * 4, 3, back.z * 4), 7, 1.8); spray(h.p, back, 40, 5, .8, .03); sfx('rip', h.p, 1.4); sfx('painX', h.p, 1); this.flv.y += rnd(3); } if (this.h[key] <= 0) (this.wreck ||= []).push([key, d.clone(), h.p.clone()]);

@@ -18,6 +18,8 @@ const root=path.join(__dirname,'..'),F={idle:{},fire0:{recoil:.55,flash:1},fire1
  dopen2:{dbl:1,brk:.82,roll:.13,lift:-.03},dseat:{dbl:1,shells:1,brk:.62,roll:.1,lift:-.01},dflk0:{dbl:1,shells:1,load:-1,brk:.64,roll:.15,lift:-.02},dflk1:{dbl:1,shells:1,load:-1,brk:.8,roll:.26,lift:-.075,recoil:-.5},
  dflk2:{dbl:1,shells:1,load:-1,brk:.52,roll:.06,lift:.035},dflk3:{dbl:1,shells:1,load:-1,brk:.2,roll:-.08,lift:.075,recoil:.3},dflk4:{dbl:1,shells:1,load:-1,roll:-.16,lift:.07,recoil:.9},
  dopen0:{dbl:1,shells:1,brk:.28,roll:.06,lift:.0},dopen1:{dbl:1,brk:.62,roll:.1,lift:-.01},dload0:{dbl:1,brk:.62,roll:.1,lift:-.01,load:.2},dload1:{dbl:1,brk:.62,roll:.1,lift:0,load:1}};
+Object.assign(F,(()=>{const K={med:4,ax:.17,ay:-.86};return{ // 발차기: 무릎을 당겼다가 밑창으로 밀어 찬다
+ leg0:{...K,lx:.17,ly:-.33,lz:-.5,tx:.12,ty:-.52,tz:-.66,ta:.25},leg1:{...K,lx:.14,ly:-.36,lz:-.5,tx:.06,ty:-.36,tz:-.82,ta:.12,sd:1},leg2:{...K,lx:.1,ly:-.43,lz:-.5,tx:.0,ty:-.23,tz:-.86,ta:.05,la:-.14,sd:2},leg3:{...K,lx:.16,ly:-.38,lz:-.46,tx:.12,ty:-.46,tz:-.74,ta:-.1,la:.16,sd:3}}})());
 for(const k of Object.keys(F))if(F[k].icon)F['s'+k]={...F[k],w:80,h:46}; // 휠에서 고르지 않은 것은 작은 그림
 const s=http.createServer((q,r)=>{const f=path.join(root,q.url);if(!fs.existsSync(f)){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':f.endsWith('js')?'text/javascript':'text/html'});r.end(fs.readFileSync(f))}).listen(+(process.env.PORT||8123),async()=>{
  const b=await chromium.launch(),p=await b.newPage();p.on('pageerror',e=>console.log(e.message));await p.goto('http://localhost:'+(process.env.PORT||8123)+'/tools/bake.html');await p.waitForFunction('window.ready');
