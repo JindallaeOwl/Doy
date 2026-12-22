@@ -97,13 +97,13 @@ void main(){vec4 t=texture(uMap,vU);if(t.a<.5)discard;vec2 p=floor(vU*vec2(340,2
 vec3 c=t.rgb;if(n<uGore*.62&&hot<.5)c=mix(vec3(.32,.012,.015),vec3(.6,.05,.04),step(.35,dot(t.rgb,vec3(.33)))*.8);o=vec4(hot>.5?t.rgb:c*uLit,1);}`
 });
 export const postMat = new T.ShaderMaterial({
-  uniforms: { ...G, uSrc: { value: null }, uLut: { value: lutTex() }, uHurt: { value: 0 }, uDead: { value: 0 }, uFrame: { value: 0 }, uFade: { value: 0 } }, glslVersion: T.GLSL3, depthTest: false,
+  uniforms: { ...G, uSrc: { value: null }, uLut: { value: lutTex() }, uHurt: { value: 0 }, uDead: { value: 0 }, uFrame: { value: 0 }, uFade: { value: 0 }, uHeal: { value: 0 } }, glslVersion: T.GLSL3, depthTest: false,
   vertexShader: `out vec2 vU;void main(){vU=uv;gl_Position=vec4(position.xy*2.,0,1);}`,
-  fragmentShader: `precision highp float;precision highp sampler3D;uniform sampler2D uSrc;uniform sampler3D uLut;uniform vec2 uRes;uniform float uHurt,uDead,uFrame,uTime,uFade;in vec2 vU;out vec4 o;${HASH}
+  fragmentShader: `precision highp float;precision highp sampler3D;uniform sampler2D uSrc;uniform sampler3D uLut;uniform vec2 uRes;uniform float uHurt,uDead,uFrame,uTime,uFade,uHeal;in vec2 vU;out vec4 o;${HASH}
 float bay(ivec2 p){int x=p.x&3,y=p.y&3;int m[16]=int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5);return (float(m[y*4+x])+.5)/16.-.5;}
 void main(){vec2 px=floor(vU*uRes);vec3 c=texture(uSrc,vU).rgb;vec2 d=vU-.5;
 c=pow(max(c,0.),vec3(.8));float mx=max(c.r,max(c.g,c.b));if(mx>.62)c*=(.62+.36*(1.-exp(-(mx-.62)/.36)))/mx;c*=1.-dot(d,d)*.75;
 float g=dot(c,vec3(.4,.5,.1));c=mix(c,vec3(g*1.25+.12,g*.16,g*.12),clamp(uHurt*(.35+dot(d,d)*2.2),0.,.9));c=mix(c,vec3(g*.9+.06,g*.06,g*.05),uDead);
 float n=h3(vec3(px,uFrame))-.5;ivec2 bp=ivec2(px)+ivec2(int(uFrame)&1,(int(uFrame)>>1)&1);
-c+=bay(bp)*.085+n*(.03+.05*g);c*=1.-uFade;o=vec4(texture(uLut,clamp(c,0.,1.)*(31./32.)+.5/32.).rgb,1);}`
+c+=bay(bp)*.085+n*(.03+.05*g);c=mix(c,c*1.55+vec3(.1,.085,.03),uHeal);c*=1.-uFade;o=vec4(texture(uLut,clamp(c,0.,1.)*(31./32.)+.5/32.).rgb,1);}`
 });

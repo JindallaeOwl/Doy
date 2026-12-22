@@ -22,7 +22,12 @@ function growl(dst, t, dur, f, vol, bend = .6) { // 성대가 찢어진 듯한 �
 }
 const S = {
   shot(d, t) { noise(d, t, .09, 9000, 1500, 1.3); noise(d, t, .17, 1900, 420, 1.1, 'bandpass', .8); noise(d, t, .5, 2600, 90, 1.25); tone(d, t, .28, 130, 32, 1.4); noise(d, t + .06, 1.1, 700, 60, .32); },
-// 샷건: 당김(척)은 마른 쇠가 긁히다 턱에 걸리고, 밀기(컥)는 더 낮고 묵직하게 잠긴다
+// 주사기: 뚜껑(틱) → 꽂음(푹) → 밀어 넣음(쭈욱) → 뽑음. 붕대: 감는 소리(휙) → 이로 찢음(찌익) → 조임
+  medcap(d, t) { noise(d, t, .014, 6000, 4200, 1, 'bandpass', 5); tone(d, t, .03, 1900, 900, .4, 'square'); noise(d, t + .07, .02, 5200, 3600, .35, 'bandpass', 6); }, medstab(d, t) { noise(d, t, .05, 900, 160, 1.6); tone(d, t, .1, 190, 60, 1.1); noise(d, t + .01, .09, 2600, 700, .7, 'bandpass', 3); noise(d, t + .05, .3, 1300, 500, .3, 'bandpass', 5); },
+  medpush(d, t) { noise(d, t, .34, 700, 2600, .7, 'bandpass', 5); tone(d, t, .3, 210, 420, .16, 'sawtooth'); noise(d, t + .33, .03, 2400, 1200, .7, 'bandpass', 3); }, medpull(d, t) { noise(d, t, .1, 1500, 4200, .7, 'bandpass', 4); noise(d, t + .06, .05, 700, 300, .6); }, medwrap(d, t) { const k = .85 + Math.random() * .3; noise(d, t, .16, 1100 * k, 4600 * k, .75, 'bandpass', 1.6); noise(d, t + .13, .08, 2300 * k, 700, .7, 'bandpass', 1.5); },
+  medtear(d, t) { for (let i = 0; i < 9; i++) noise(d, t + i * .024, .03, 3200 + i * 330, 2300, .45 + i * .06, 'bandpass', 2.5); noise(d, t + .22, .06, 5200, 1400, 1, 'bandpass', 1.5); }, medtie(d, t) { noise(d, t, .07, 1500, 3400, .8, 'bandpass', 2); noise(d, t + .1, .06, 1200, 300, 1.1); tone(d, t + .1, .08, 170, 80, .7); }, medpick(d, t) { noise(d, t, .05, 2600, 1500, .7, 'bandpass', 2); tone(d, t + .04, .09, 620, 930, .22, 'square'); },
+  whopen(d, t) { noise(d, t, .14, 500, 2200, .35, 'bandpass', 2); }, whtick(d, t) { noise(d, t, .014, 3600, 2600, .7, 'bandpass', 5); tone(d, t, .025, 520, 380, .2, 'square'); },
+  // 샷건: 당김(척)은 마른 쇠가 긁히다 턱에 걸리고, 밀기(컥)는 더 낮고 묵직하게 잠긴다
   pumpA(d, t) { noise(d, t, .02, 6200, 4200, 1, 'bandpass', 2.5); noise(d, t + .004, .05, 1700, 2900, .7, 'bandpass', 2); noise(d, t + .046, .035, 3400, 1500, 1.2, 'bandpass', 2.5); tone(d, t + .046, .05, 520, 190, .55, 'square'); tone(d, t + .046, .09, 170, 80, .7); noise(d, t + .06, .12, 5200, 3000, .14, 'bandpass', 9); },
   pumpB(d, t) { noise(d, t, .035, 2900, 1700, .65, 'bandpass', 2); noise(d, t + .03, .028, 4600, 1300, 1.6, 'bandpass', 1.8); tone(d, t + .03, .06, 380, 120, .75, 'square'); tone(d, t + .03, .14, 130, 52, 1.2); noise(d, t + .034, .1, 850, 240, .9); noise(d, t + .05, .2, 3900, 2700, .13, 'bandpass', 11); },
   shslide(d, t) { noise(d, t, .055, 2300, 3700, .5, 'bandpass', 3); noise(d, t + .012, .03, 900, 600, .35, 'bandpass', 2); },
