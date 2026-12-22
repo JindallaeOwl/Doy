@@ -20,21 +20,48 @@ vL=aBake+aFl*uFlick;vP=p;vN=normal;vUV=aUV;vec4 c=projectionMatrix*viewMatrix*ve
 void main(){vec3 u=vUV;float k=floor(uTime*9.)/9.;bool acid=abs(u.z-14.)<.1,liq=acid||abs(u.z-12.)<.1;if(liq){u.xy+=vec2(sin(k*.7+vP.z*1.3),cos(k*.6+vP.x*1.1))*.022+vec2(0.,k*.012);}
 vec3 t=texture(uWorld,u).rgb;vec3 l=vL+dyn(vP,normalize(vN));if(liq){vec3 v=normalize(cameraPosition-vP);l*=.8+1.1*pow(1.-max(v.y,0.),3.);}if(acid)l=max(l,vec3(.5,.55,.4))*(.92+.08*sin(k*2.+vP.x+vP.z));if(abs(u.z-13.)<.1&&t.r>t.b*2.2&&t.r>.3)l=vec3(.95)*(.8+.2*uFlick);if(vP.y<uPit.y-.08&&all(greaterThan(vP.xz,uPit.xz-.09))&&all(lessThan(vP.xz,uPit.xz+3.09)))t*=exp((vP.y-uPit.y)*.95);o=vec4(fog(t*band(l)*1.45,distance(vP,cameraPosition)),1);}`
 });
-const CLAYV = `${SNAP}${HASH}in vec4 aCol;in float aMat;uniform float uSeed,uWob,uGrid;out vec3 vO,vC,vW;out vec3 vN;flat out float vM;out float vAO;
+const CLAYV = `${SNAP}${HASH}in vec4 aCol;in float aMat;
+#ifdef BATCH
+in float aId;uniform highp sampler2D uData;flat out int vId;flat out vec3 bAmb,bKey;flat out vec4 bPar;flat out float bSeed;
+#else
+uniform float uSeed,uWob,uGrid;
+#endif
+out vec3 vO,vC,vW;out vec3 vN;flat out float vM;out float vAO;
 #ifdef BONES
 in vec3 aIA,aIF,aIK;uniform float uFlick;out vec3 vIA,vIK;
 #endif
-void main(){vec3 p=position;vec3 q=floor(p*90.+.5);vec3 j=vec3(h3(q+uSeed),h3(q.yzx+uSeed*1.7+3.),h3(q.zxy+uSeed*2.3+7.))-.5;
-p+=j*uWob;mat4 mm=modelMatrix;
+void main(){
+#ifdef BATCH
+int id=int(aId+.5);vId=id;vec4 d3=texelFetch(uData,ivec2(3,id),0),d4=texelFetch(uData,ivec2(4,id),0);bPar=texelFetch(uData,ivec2(5,id),0);bAmb=d3.xyz;bKey=d4.xyz;bSeed=d3.w;float uSeed=d3.w,uWob=d4.w,uGrid=bPar.x;
+#endif
+vec3 p=position;vec3 q=floor(p*90.+.5);vec3 j=vec3(h3(q+uSeed),h3(q.yzx+uSeed*1.7+3.),h3(q.zxy+uSeed*2.3+7.))-.5;
+p+=j*uWob;
+#ifdef BATCH
+mat4 mm=transpose(mat4(texelFetch(uData,ivec2(0,id),0),texelFetch(uData,ivec2(1,id),0),texelFetch(uData,ivec2(2,id),0),vec4(0,0,0,1)));
+#else
+mat4 mm=modelMatrix;
+#endif
 #ifdef BONES
 mm=mm*instanceMatrix;vIA=aIA+aIF*uFlick;vIK=aIK;
 #endif
 vec4 w=mm*vec4(p,1);vO=position;vC=aCol.rgb;vAO=aCol.a;vM=aMat;vW=w.xyz;vN=mat3(mm)*normal;gl_Position=snap(projectionMatrix*viewMatrix*w,uGrid);}`;
 const CLAYF = `precision highp float;precision highp sampler2DArray;uniform sampler2DArray uClay;
+#ifdef BATCH
+uniform highp sampler2D uData;flat in int vId;flat in vec3 bAmb,bKey;flat in vec4 bPar;flat in float bSeed;
+#define uAmb bAmb
+#define uKey bKey
+#define uSeed bSeed
+#define uDens bPar.y
+#define uBlood bPar.z
+#define uBurn bPar.w
+#define HOLE(i) texelFetch(uData,ivec2(7+i,vId),0)
+#else
 #ifndef BONES
 uniform vec3 uAmb,uKey;
 #endif
 uniform vec4 uHole[10];uniform int uNH;uniform float uBlood,uSeed,uDens,uBurn;
+#define HOLE(i) uHole[i]
+#endif
 in vec3 vO,vC,vW,vN;flat in float vM;in float vAO;out vec4 o;${LIGHT}${HASH}
 #ifdef BONES
 in vec3 vIA,vIK;
@@ -42,7 +69,10 @@ in vec3 vIA,vIK;
 #define uKey vIK
 #endif
 void main(){vec3 s=(floor(vO*uDens)+.5)/uDens;float rim=9.;
-for(int i=0;i<uNH;i++){float d=distance(s,uHole[i].xyz)+(h3(floor(vO*uDens))-.5)*.022-uHole[i].w;rim=min(rim,d);}
+#ifdef BATCH
+int uNH=int(texelFetch(uData,ivec2(6,vId),0).x+.5);
+#endif
+for(int i=0;i<uNH;i++){vec4 hq=HOLE(i);float d=distance(s,hq.xyz)+(h3(floor(vO*uDens))-.5)*.022-hq.w;rim=min(rim,d);}
 if(rim<0.)discard;
 vec3 n=normalize(vN);if(!gl_FrontFacing)n=-n;
 vec3 fn=abs(normalize(cross(dFdx(vO),dFdy(vO))));vec2 uv=fn.x>fn.y&&fn.x>fn.z?vO.zy:fn.y>fn.z?vO.xz:vO.xy;
@@ -61,6 +91,7 @@ export function clayMat(o = {}) {
   });
 }
 export const boneMat = clayMat({ wob: 0, blood: .07 }); boneMat.defines = { BONES: 1 };
+export const batchMat = clayMat(); batchMat.defines = { BATCH: 1 }; batchMat.uniforms = { ...G, uData: { value: null } };
 export const flameMat = new T.ShaderMaterial({ // 불꽃: 초당 12장으로 끊기는 로우폴리 불길. 끝으로 갈수록 구멍이 난다
   uniforms: G, glslVersion: T.GLSL3, side: T.DoubleSide, vertexShader: `${SNAP}${HASH}in vec4 aCol;in float aS;out vec3 vC,vW,vO;flat out float vS;void main(){vec3 p=position,q=floor(p*40.);p.xz+=(vec2(h3(q+aS),h3(q.zxy+aS+3.))-.5)*.16*(.3+p.y);vec4 w=instanceMatrix*vec4(p,1);vC=aCol.rgb;vO=position;vS=aS;vW=w.xyz;gl_Position=snap(projectionMatrix*viewMatrix*w,1.);}`,
   fragmentShader: `precision highp float;in vec3 vC,vW,vO;flat in float vS;out vec4 o;${LIGHT}${HASH}void main(){float h=h3(floor(vW*34.)+floor(vS));if(h<vO.y*.75-.12)discard;vec3 c=mix(vC,vC*vec3(1.2,.62,.35),step(.6,h));o=vec4(fog(c,distance(vW,cameraPosition)),1);}`
