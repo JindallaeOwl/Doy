@@ -31,6 +31,8 @@ python3 -m http.server 8000
 
 도살장 → 납골당. 적을 모두 죽이면 바닥이 열리고 핏줄기가 그쪽으로 이어집니다. 뛰어내리면 다음 구역으로 갑니다. 마지막 구역 다음에는 적이 늘어난 채 처음 구역으로 돌아갑니다.
 
+납골당은 적을 모두 죽이면 핏줄기가 화로실로 이어지고, 들어서면 바닥을 뚫고 보스가 나옵니다. 부위마다 맡은 공격이 있어 뜯어내면 그 공격이 사라집니다. 두 팔과 배 중 둘을 잃으면 갈비뼈가 벌어지고, 드러난 심장을 터뜨리면 끝납니다. 보스에게 죽으면 화로실 앞에서 다시 시작합니다.
+
 ## 구조
 
 - `js/main.js` 플레이어, 무기, HUD, 루프
@@ -39,6 +41,7 @@ python3 -m http.server 8000
 - `js/levels.js` 구역 데이터(지형, 조명, 적과 보급품 배치) / `js/props.js` 촛대, 뼈 무더기, 매달린 고기 / `js/ossuary.js` 납골 벽에 박힌 입체 뼈
 - `js/world.js` 지형 생성과 충돌 / `js/shaders.js`, `js/textures.js`, `js/palette.js` 화면 질감
 - `assets/weapon/` 손과 무기 이미지(340×210 PNG). 같은 이름과 크기로 바꾸면 교체됩니다
+- `js/boss.js` 보스의 공격과 부위 파괴 / `js/bossform.js` 보스의 조형
 - `js/dev.js` 개발자 메뉴
 - `tools/` 개발용. `node tools/bake.js`는 무기 이미지를 다시 굽고, `node tools/play.js <포트> <출력 폴더> <장면>`은 장면 테스트를 실행합니다(Playwright 필요)
 - `vendor/` Three.js (MIT)

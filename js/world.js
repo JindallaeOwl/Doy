@@ -39,8 +39,9 @@ export function collide(p, r, out) {
   } return c;
 }
 // 캐릭터 이동: 0.45m 이하 턱은 오르고, 벽은 미끄러진다
+let plug = 0; export const setPlug = v => { plug = v; }; // 보스가 나온 구멍에는 아무도 발을 들이지 못한다
 export function walk(p, dx, dz, r, y, h = 1.6) {
-  const ok = (x, z) => { for (const a of [-r, r]) for (const b of [-r, r]) { const i = id(Math.floor(x + a), Math.floor(z + b)); if (F[i] > y + .45 || C[i] - Math.max(F[i], y) < h) return 0; } return 1; };
+  const ok = (x, z) => { for (const a of [-r, r]) for (const b of [-r, r]) { const i = id(Math.floor(x + a), Math.floor(z + b)); if (plug && inExit(x + a, z + b) || F[i] > y + .45 || C[i] - Math.max(F[i], y) < h) return 0; } return 1; };
   const m = Math.ceil(Math.hypot(dx, dz) / .1) || 1, R0 = r; for (let i = 0; i < m; i++) { r = R0; if (!ok(p.x, p.z)) r = .1; /* 턱에 끼었으면 중심만 검사해 빠져나오게 한다 */ if (ok(p.x + dx / m, p.z)) p.x += dx / m; if (ok(p.x, p.z + dz / m)) p.z += dz / m; }
 }
 export function support(x, z, r) { let f = -99; for (const a of [-r, r]) for (const b of [-r, r]) { const v = floorAt(x + a, z + b); if (v < SOLID) f = Math.max(f, v); } return f; }

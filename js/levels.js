@@ -28,7 +28,7 @@ export const LEVELS = [
     spawn: [[7, 14.5], [4, 22], [24, 38], [7, 39], [21.5, 46], [17.5, 47], [44, 31], [55, 31], [49, 23], [49, 40], [30, 31.5], [15, 22], [20, 26]]
   },
   { // ───── 납골당: 떨어진 구덩이 → 뼈 미로 → 피 수로가 흐르는 성당과 회랑 → 피 호수 → 화로실
-    amb: [.21, .19, .18], start: [9, 8, 7.2, PI], exit: { x: 52, z: 30, y: .6 }, lid: W.plate,
+    amb: [.21, .19, .18], start: [9, 8, 7.2, PI], exit: { x: 52, z: 30, y: .6 }, lid: W.plate, boss: { room: [47, 19, 60, 42], again: [54.5, .6, 43.4, 0] },
     carve({ carve, pool, id, F, C }) {
       const B = W.brick, O = W.bones, S = W.flag, X = (x0, z0, x1, z1, w = B) => carve(x0, z0, x1, z1, SOLID, SOLID, w, 0);
       // 구덩이
