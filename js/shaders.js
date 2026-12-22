@@ -12,12 +12,13 @@ vec3 fog(vec3 c,float d){return mix(c,vec3(.018,.01,.009),1.-exp(-d*d*.0011-d*.0
 const HASH = `float h3(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}`;
 const SNAP = `uniform vec2 uRes;vec4 snap(vec4 c,float g){vec2 r=uRes*.5/g;c.xy=floor(c.xy/c.w*r+.5)/r*c.w;return c;}`;
 export const worldMat = new T.ShaderMaterial({
-  uniforms: { ...G, }, glslVersion: T.GLSL3, vertexShader: `${SNAP}${HASH}
+  uniforms: { ...G, uPit: { value: new T.Vector3() } }, glslVersion: T.GLSL3, vertexShader: `${SNAP}${HASH}
 in vec3 aBake,aFl;in vec3 aUV;uniform float uFlick,uTime;out vec3 vL,vP,vN,vUV;flat out float vA;
-void main(){vec3 p=position;if(aUV.z==4.||aUV.z==7.){float s=sin(uTime*1.7+p.x*1.3+p.z*1.1+p.y*2.);p+=.035*s;}
+void main(){vec3 p=position;if(aUV.z==12.){p.y+=.022*sin(uTime*1.3+p.x*1.7+p.z*.9)+.016*sin(uTime*2.1-p.z*2.3);}if(aUV.z==4.||aUV.z==7.){float s=sin(uTime*1.7+p.x*1.3+p.z*1.1+p.y*2.);p+=.035*s;}
 vL=aBake+aFl*uFlick;vP=p;vN=normal;vUV=aUV;vec4 c=projectionMatrix*viewMatrix*vec4(p,1);gl_Position=snap(c,1.);}`,
-  fragmentShader: `precision highp float;precision highp sampler2DArray;uniform sampler2DArray uWorld;in vec3 vL,vP,vN,vUV;out vec4 o;${LIGHT}
-void main(){vec3 t=texture(uWorld,vUV).rgb;vec3 l=vL+dyn(vP,normalize(vN));o=vec4(fog(t*band(l)*1.45,distance(vP,cameraPosition)),1);}`
+  fragmentShader: `precision highp float;precision highp sampler2DArray;uniform sampler2DArray uWorld;uniform float uTime,uFlick;uniform vec3 uPit;in vec3 vL,vP,vN,vUV;out vec4 o;${LIGHT}
+void main(){vec3 u=vUV;float k=floor(uTime*9.)/9.;bool liq=abs(u.z-12.)<.1;if(liq){u.xy+=vec2(sin(k*.7+vP.z*1.3),cos(k*.6+vP.x*1.1))*.022+vec2(0.,k*.012);}
+vec3 t=texture(uWorld,u).rgb;vec3 l=vL+dyn(vP,normalize(vN));if(liq){vec3 v=normalize(cameraPosition-vP);l*=.8+1.1*pow(1.-max(v.y,0.),3.);}if(abs(u.z-13.)<.1&&t.r>t.b*2.2&&t.r>.3)l=vec3(.95)*(.8+.2*uFlick);if(vP.y<uPit.y-.08&&all(greaterThan(vP.xz,uPit.xz-.09))&&all(lessThan(vP.xz,uPit.xz+3.09)))t*=exp((vP.y-uPit.y)*.95);o=vec4(fog(t*band(l)*1.45,distance(vP,cameraPosition)),1);}`
 });
 const CLAYV = `${SNAP}${HASH}in vec4 aCol;in float aMat;uniform float uSeed,uWob,uGrid;out vec3 vO,vC,vW;out vec3 vN;flat out float vM;out float vAO;
 void main(){vec3 p=position;vec3 q=floor(p*90.+.5);vec3 j=vec3(h3(q+uSeed),h3(q.yzx+uSeed*1.7+3.),h3(q.zxy+uSeed*2.3+7.))-.5;
@@ -79,13 +80,13 @@ void main(){vec4 t=texture(uMap,vU);if(t.a<.5)discard;vec2 p=floor(vU*vec2(340,2
 vec3 c=t.rgb;if(n<uGore*.62&&hot<.5)c=mix(vec3(.32,.012,.015),vec3(.6,.05,.04),step(.35,dot(t.rgb,vec3(.33)))*.8);o=vec4(hot>.5?t.rgb:c*uLit,1);}`
 });
 export const postMat = new T.ShaderMaterial({
-  uniforms: { ...G, uSrc: { value: null }, uLut: { value: lutTex() }, uHurt: { value: 0 }, uDead: { value: 0 }, uFrame: { value: 0 } }, glslVersion: T.GLSL3, depthTest: false,
+  uniforms: { ...G, uSrc: { value: null }, uLut: { value: lutTex() }, uHurt: { value: 0 }, uDead: { value: 0 }, uFrame: { value: 0 }, uFade: { value: 0 } }, glslVersion: T.GLSL3, depthTest: false,
   vertexShader: `out vec2 vU;void main(){vU=uv;gl_Position=vec4(position.xy*2.,0,1);}`,
-  fragmentShader: `precision highp float;precision highp sampler3D;uniform sampler2D uSrc;uniform sampler3D uLut;uniform vec2 uRes;uniform float uHurt,uDead,uFrame,uTime;in vec2 vU;out vec4 o;${HASH}
+  fragmentShader: `precision highp float;precision highp sampler3D;uniform sampler2D uSrc;uniform sampler3D uLut;uniform vec2 uRes;uniform float uHurt,uDead,uFrame,uTime,uFade;in vec2 vU;out vec4 o;${HASH}
 float bay(ivec2 p){int x=p.x&3,y=p.y&3;int m[16]=int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5);return (float(m[y*4+x])+.5)/16.-.5;}
 void main(){vec2 px=floor(vU*uRes);vec3 c=texture(uSrc,vU).rgb;vec2 d=vU-.5;
 c=pow(max(c,0.),vec3(.8));float mx=max(c.r,max(c.g,c.b));if(mx>.62)c*=(.62+.36*(1.-exp(-(mx-.62)/.36)))/mx;c*=1.-dot(d,d)*.75;
 float g=dot(c,vec3(.4,.5,.1));c=mix(c,vec3(g*1.25+.12,g*.16,g*.12),clamp(uHurt*(.35+dot(d,d)*2.2),0.,.9));c=mix(c,vec3(g*.9+.06,g*.06,g*.05),uDead);
 float n=h3(vec3(px,uFrame))-.5;ivec2 bp=ivec2(px)+ivec2(int(uFrame)&1,(int(uFrame)>>1)&1);
-c+=bay(bp)*.085+n*(.03+.05*g);o=vec4(texture(uLut,clamp(c,0.,1.)*(31./32.)+.5/32.).rgb,1);}`
+c+=bay(bp)*.085+n*(.03+.05*g);c*=1.-uFade;o=vec4(texture(uLut,clamp(c,0.,1.)*(31./32.)+.5/32.).rgb,1);}`
 });

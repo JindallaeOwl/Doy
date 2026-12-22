@@ -15,7 +15,7 @@ function cell(u, v, n, s) { // 보로노이 f1, f2
   return [a, b, id];
 }
 const st = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
-const R = { grey: [0, 1, 2, 3, 4, 5, 6, 7, 8], rust: [0, 9, 10, 11, 12, 13, 14], red: [0, 15, 16, 17, 18, 19, 20], flesh: [0, 15, 16, 21, 22, 23, 24], sick: [0, 25, 26, 27, 28, 29, 8], bone: [1, 2, 4, 5, 6, 7, 8], meat: [15, 16, 17, 18, 22, 23, 24] };
+const R = { grey: [0, 1, 2, 3, 4, 5, 6, 7, 8], rust: [0, 9, 10, 11, 12, 13, 14], red: [0, 15, 16, 17, 18, 19, 20], flesh: [0, 15, 16, 21, 22, 23, 24], sick: [0, 25, 26, 27, 28, 29, 8], bone: [1, 2, 4, 5, 6, 7, 8], meat: [15, 16, 17, 18, 22, 23, 24], fire: [15, 17, 18, 19, 20, 30, 31] };
 // f(u,v) → {h:높이, r:램프, v:밝기, e:강조}
 function make(n, f, k = 1.5) {
   const H = new Float32Array(n * n), O = [], d = new Uint8Array(n * n * 4);
@@ -35,7 +35,7 @@ function arr(n, fs) {
   const t = new T.DataArrayTexture(d, n, n, fs.length); t.wrapS = t.wrapT = T.RepeatWrapping; t.minFilter = t.magFilter = T.NearestFilter; t.needsUpdate = true; return t;
 }
 const stain = (o, u, v, s, a = .57) => { const b = fbm(u, v, 4, 3, s, 4); if (b > a) { o.r = 'red'; o.v = o.v * .55 + .06 + (b - a) * .8; } return o; };
-export const WALL = { concrete: 0, plate: 1, tile: 2, floor: 3, flesh: 4, ceil: 5, grate: 6, fleshFloor: 7, step: 8 };
+export const WALL = { concrete: 0, plate: 1, tile: 2, floor: 3, flesh: 4, ceil: 5, grate: 6, fleshFloor: 7, step: 8, bones: 9, brick: 10, flag: 11, blood: 12, ember: 13 };
 export const worldTex = () => arr(128, [
   [(u, v) => { // 0 콘크리트: 이음매, 흘러내린 얼룩
     const p = Math.min(mod(u * 2, 1), 1 - mod(u * 2, 1)), q = Math.min(mod(v * 2, 1), 1 - mod(v * 2, 1)), s = Math.min(p, q) < .018 ? -.25 : 0, f = fbm(u, v, 6, 6, 1, 5), dr = fbm(u, v, 24, 2, 5, 3);
@@ -75,7 +75,35 @@ export const worldTex = () => arr(128, [
   [(u, v) => { // 8 계단 옆면
     const f = fbm(u, v, 8, 8, 95, 5), y = mod(v * 8, 1);
     return stain({ h: f * .5 + (y > .8 ? .25 : 0), r: 'grey', v: .18 + f * .42 + (y > .8 ? .12 : 0) }, u, v, 97, .63);
-  }]]);
+  }],
+  [(u, v) => { // 9 납골 벽: 정면을 보는 해골 줄과, 그 사이에 쌓아 올린 넙다리뼈 끝
+    const y = v * 3, t = mod(y, 1), row = Math.floor(y), f = fbm(u, v, 9, 9, 201, 4);
+    if (t > .5) {
+      const x = u * 8 + (row % 2) * .5, i = mod(Math.floor(x), 8), k = hash(i, row, 8), tilt = (k - .5) * .3, a0 = x - Math.floor(x) - .5, b0 = (t - .5) * 2 - .5, a = a0 + b0 * tilt, b = b0 - a0 * tilt, A = Math.abs(a);
+      const cr = Math.hypot(a / .43, (b - .13) / .34), jw = Math.max(A / (.25 - Math.max(0, -b - .3) * .35), Math.abs(b + .24) / .23); if (cr > 1 && jw > 1) return { h: -.5, r: 'grey', v: -.02 };
+      if (Math.hypot((A - .18) / .125, (b - .02) / .12) < 1 || A < .055 && b > -.2 && b < -.09) return { h: -.3, r: 'red', v: .0 };
+      if (b < -.27 && b > -.4) return { h: .1, r: 'bone', v: mod(a * 9 + .5, 1) < .32 || Math.abs(b + .335) < .02 ? .05 : .62 };
+      const m = Math.min(cr, jw); return { h: .3, r: k > .86 ? 'rust' : 'bone', v: .66 - m * m * .34 + b * .22 + (f - .5) * .45 - (Math.abs(a - .1 - Math.sin(b * 20) * .03) < .02 && k > .6 && b > .1 ? .35 : 0) };
+    }
+    const q = t / .5 * 3, r = Math.floor(q), x = u * 18 + (r % 2) * .5, i = Math.floor(x), a = x - i - .5, b = q - r - .5, k = hash(mod(i, 18), row * 4 + r, 11), d = Math.hypot(Math.abs(a) - .15, b * .95); if (d > .33 || k > .96) return { h: -.4, r: 'grey', v: .0 };
+    return { h: .2, r: k > .84 ? 'rust' : 'bone', v: .24 + k * .14 + b * .3 + (f - .5) * .5 - (Math.abs(a) < .05 ? .14 : 0) };
+  }, .5],
+  [(u, v) => { // 10 검은 석재: 어긋나게 쌓은 큰 돌, 틈의 이끼와 흘러내린 피
+    const y = v * 7, r = Math.floor(y), x = u * 4 + (r % 2) * .5 + hash(r, 0, 9) * .2, i = Math.floor(x), a = x - i, b = y - r, e = Math.min(Math.min(a, 1 - a) * 1.75, Math.min(b, 1 - b)), f = fbm(u, v, 8, 8, 211, 5), k = hash(mod(i, 4), r, 12), j = e < .07;
+    return stain({ h: (j ? -.5 : st(.07, .2, e) * .25) + f * .8, r: f > .6 && e < .3 ? 'sick' : 'grey', v: j ? .02 : .12 + k * .12 + (f - .5) * .6 }, u, v, 217, .67);
+  }],
+  [(u, v) => { // 11 바닥 판석: 금 가고, 틈마다 뼛조각이 박혀 있다
+    const c = cell(u, v, 5, 221), e = c[1] - c[0], f = fbm(u, v, 9, 9, 222, 5), b = cell(u, v, 17, 226), chip = b[0] < .24 && b[2] > .84;
+    return stain(chip ? { h: .8 - b[0] * 2, r: 'bone', v: .62 - b[0] } : { h: st(0, .12, e) * .5 + f * .6, r: f > .63 ? 'rust' : 'grey', v: e < .06 ? .02 : .12 + c[2] * .1 + (f - .5) * .55 }, u, v, 227, .61);
+  }],
+  [(u, v) => { // 12 고인 피
+    const w = fbm(u, v, 4, 4, 231, 4), f = fbm(u + w * .3, v - w * .2, 5, 5, 235, 4), r = Math.abs(f - .5);
+    return { h: f * .8, r: 'red', v: .26 + (f - .5) * .55 + (r < .018 ? .34 : 0) };
+  }, 1.1],
+  [(u, v) => { // 13 쇠살대 아래의 숯불
+    const x = mod(u * 16, 1), y = mod(v * 4, 1), g = x < .34 || y < .1, f = fbm(u, v, 7, 7, 241, 4), c = cell(u, v, 14, 242);
+    return g ? { h: .8, r: 'grey', v: .1 + f * .2 } : { h: f * .5, r: 'fire', v: .42 + (f - .5) * 1.1 + (.4 - c[0]) * .5 };
+  }, 1.1]]);
 export const CLAY = { muscle: 0, rot: 1, bone: 2, gore: 3, glow: 4, organ: 5, metal: 6 };
 export const clayTex = () => arr(64, [
   [(u, v) => { const w = fbm(u, v, 3, 3, 101, 3), f = Math.sin((u * 11 + w * 3.2) * 6.283), t = Math.abs(fbm(u, v, 3, 5, 104, 3) - .5) < .03; return { h: f * .22 + w * .5, r: t ? 'bone' : 'flesh', v: (t ? .56 : .5) + f * .085 + (w - .5) * .6 }; }, .7],
