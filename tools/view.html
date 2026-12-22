@@ -1,0 +1,15 @@
+<!DOCTYPE html><style>body{margin:0;background:#000}canvas{image-rendering:pixelated;width:1440px;height:810px}</style><canvas id=c width=480 height=270></canvas>
+<script type=importmap>{"imports":{"three":"../vendor/three.module.min.js"}}</script><script type=module>
+import * as T from 'three';import {clayMat,postMat,G} from '../js/shaders.js';import {SCULPT,DIM,innards} from '../js/demons.js';
+const r=new T.WebGLRenderer({canvas:document.getElementById('c'),preserveDrawingBuffer:true});r.outputColorSpace=T.LinearSRGBColorSpace;T.ColorManagement.enabled=false;r.setSize(480,270,false);r.setClearColor(0x15100f);
+const s=new T.Scene(),cam=new T.PerspectiveCamera(40,16/9,.05,50);const m=clayMat();m.uniforms.uAmb.value.set(1.15,.98,.8);m.uniforms.uKey.value.set(-.5,.8,.6);let n=0;
+const put=(k,ry,x,y0,sc)=>{const g=new T.Group(),P=SCULPT[k](),D=DIM[k];let tri=0;const add=(n,x,y,z,rx=0,rz=0)=>{const q=P[n].geo();tri+=q.attributes.position.count/3;const e=new T.Mesh(q,m);e.position.set(x,y,z);e.rotation.set(rx,0,rz);g.add(e)};
+ add('pe',0,0,0);add('be',0,0,0,.2);const wy=D.pw*.98,wz=D.pw*.2;const a=k=='A'?.5:.2;add('cL',0,wy,wz,a);add('cR',0,wy,wz,a);const ny=wy+Math.cos(a)*D.wn,nz=wz+Math.sin(a)*D.wn;add('hd',0,ny,nz,.15);const jy=k=='A'?.2:.1,jz=k=='A'?.03:.05;add('jw',0,ny+jy,nz+jz,.6);
+ for(const [K,s] of [['L',1],['R',-1]]){const sy=ny-.05,sz=nz-.05;add('aU'+K,s*D.sh,sy,sz,Math.PI-.1,s*.25);const ex=s*(D.sh+D.au*.25),ey=sy-D.au*.96,ez=sz+.04;add('aL'+K,ex,ey,ez,Math.PI-.5);add('hn'+K,ex,ey-D.al*.87,ez+D.al*.48,Math.PI-.7);
+ add('tU'+K,s*D.hip,-.03,0,Math.PI-.4);const ky=-.03-D.tu*.92,kz=D.tu*.39;add('tL'+K,s*D.hip,ky,kz,Math.PI+.3);add('ft'+K,s*D.hip,ky-D.tl*.95,kz-D.tl*.29)}
+ g.rotation.y=ry;g.position.set(x,y0,0);s.add(g);return tri};
+const t=performance.now();window.info=[put('A',.5,-1.25,0),put('A',-1.3,-.35,0),put('B',.35,.7,-.05),put('B',-2.6,1.75,-.05)];const I=innards();window.info.push(performance.now()-t);
+let i=0;for(const k in I){if(['carcass','ribs','core'].includes(k))continue;const e=new T.Mesh(I[k],m);e.position.set(-1.7+(i++)*.22,-1.12,.5);s.add(e)}
+const q=new URLSearchParams(location.search);cam.position.set(+(q.get('x')||0.2),+(q.get('y')||.1),+(q.get('z')||3.5));cam.lookAt(+(q.get('x')||.2),+(q.get('y')||0)-.05,0);
+const rt=new T.WebGLRenderTarget(480,270,{type:T.HalfFloatType});r.setRenderTarget(rt);r.render(s,cam);r.setRenderTarget(null);postMat.uniforms.uSrc.value=rt.texture;const ps=new T.Scene();ps.add(Object.assign(new T.Mesh(new T.PlaneGeometry(1,1),postMat),{frustumCulled:false}));r.render(ps,cam);window.ready=1;
+</script>

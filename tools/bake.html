@@ -1,0 +1,155 @@
+<!DOCTYPE html><canvas id=c></canvas><script type=module>
+import {PAL,BAYER,nearest} from '../js/palette.js';
+const W=340,H=210,S=3,c=document.getElementById('c');c.width=W*S;c.height=H*S;
+const gl=c.getContext('webgl2',{preserveDrawingBuffer:true,alpha:true,premultipliedAlpha:false});
+const fs=`#version 300 es
+precision highp float;out vec4 o;uniform vec2 R;uniform float pump,recoil,flash,roll,load,lift,saw,chain,thrust,nail;
+float hs(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float ns(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
+return mix(mix(mix(hs(i),hs(i+vec3(1,0,0)),f.x),mix(hs(i+vec3(0,1,0)),hs(i+vec3(1,1,0)),f.x),f.y),mix(mix(hs(i+vec3(0,0,1)),hs(i+vec3(1,0,1)),f.x),mix(hs(i+vec3(0,1,1)),hs(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float fb(vec3 p){return ns(p)*.5+ns(p*2.1)*.25+ns(p*4.3)*.125+ns(p*8.7)*.0625;}
+float cap(vec3 p,vec3 a,vec3 b,float ra,float rb){vec3 q=p-a,d=b-a;float h=clamp(dot(q,d)/dot(d,d),0.,1.);return length(q-d*h)-mix(ra,rb,h);}
+float sm(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return min(a,b)-h*h*k*.25;}
+float bx(vec3 p,vec3 b,float r){vec3 q=abs(p)-b+r;return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.)-r;}
+float cyl(vec3 p,float r,float z0,float z1){vec2 d=vec2(length(p.xy)-r,max(z0-p.z,p.z-z1));return min(max(d.x,d.y),0.)+length(max(d,0.));}
+float ell(vec3 p,vec3 r){float k=length(p/r);return k*(k-1.)/length(p/(r*r));}
+mat2 rt(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
+vec3 toG(vec3 p){if(saw>.5){p-=vec3(.17-thrust*.03,-.33+lift,-.62-thrust*.05);p.z=-p.z;p.yz*=rt(.5-thrust*.2);p.xz*=rt(.12);p.xy*=rt(roll);return p;}p-=vec3(.085,-.255+lift,-.43);p.z=-p.z;p.z+=recoil*.09;p.yz*=rt(.0+recoil*.1);p.xz*=rt(.085);p.xy*=rt(roll);return p;}
+vec2 mi(vec2 a,vec2 b){return a.x<b.x?a:b;}
+float finger(vec3 p,vec3 a,vec3 b,vec3 c,vec3 d,float r){
+ float x=cap(p,a,b,r*1.08,r);x=sm(x,cap(p,b,c,r,r*.95),.006);x=sm(x,cap(p,c,d,r*.95,r*.82),.006);
+ x=sm(x,length(p-b)-r*1.16,.008);x=sm(x,length(p-c)-r*1.1,.008);return x;}
+vec2 hand(vec3 p,float s,float pz,float w,vec3 el){ // s=-1 왼손, 1 오른손
+ p.x*=s;el.x*=s;float d=1e9;
+ for(int i=0;i<4;i++){float f=float(i),z=pz+(f-1.5)*.027,r=.0135-abs(f-1.2)*.0009,l=(i==3?-.006:0.);
+  float g=finger(p,vec3(w+.022,.012,z-.006),vec3(w+.018,-.03,z),vec3(.004,-w-.022,z+.003),vec3(-w-.004,-w*.35+l,z+.004),r);
+  d=min(d,g);}
+ float pm=ell(p-vec3(w+.02,.0,pz-.024),vec3(.024,.036,.058));
+ pm=sm(pm,ell(p-vec3(w+.017,-.012,pz-.05),vec3(.028,.032,.045)),.03);
+ d=sm(d,pm,.016);
+ float th=finger(p,vec3(w+.018,.006,pz-.066),vec3(w+.016,.036,pz-.04),vec3(w-.004,w+.018,pz-.008),vec3(-.014,w+.017,pz+.014),.0155);
+ d=sm(d,th,.012);
+ vec3 wr=vec3(w+.032,-.022,pz-.085);
+ float arm=cap(p,wr,el,.029,.052);float m=2.;d=sm(d,cap(p,wr+vec3(-.004,.008,.03),mix(wr,el,.12),.03,.033),.03);
+ vec3 ad=normalize(el-wr);float al=dot(p-wr,ad);
+ float cuff=max(cap(p,wr,el,.038,.058),abs(al-.045)-.026)-.004;
+ arm-=.0035*sin(al*170.+ns(p*60.)*2.5)*smoothstep(.06,.1,al);
+ vec2 res=vec2(d,2.);res=mi(res,vec2(cuff,3.));if(al>.05)res=mi(res,vec2(arm,4.));return res;}
+vec2 sawMap(vec3 p){
+ // 톱날 판과 체인
+ vec3 p0=p;p.xy-=vec2(0.,.02);p.xy*=rt(-1.);vec2 q=vec2(p.y,p.z-.1);float L=.56,R=.058;vec2 c=vec2(q.x,q.y-clamp(q.y,0.,L));float prof=length(c)-R;
+ float bar=max(prof,abs(p.x)-.005);bar=max(bar,-max(length(vec2(q.x,(q.y-clamp(q.y,.12,.36))))-.013,abs(p.x)-.02));vec2 r=vec2(bar,0.);
+ float per=q.y>L?L+.05*atan(q.x,q.y-L)*sign(1.)+.0785*0.:q.y;per=q.y>L?L+atan(abs(q.x),q.y-L)*-.05+.0785:q.y;if(q.x<0.)per=-per;
+ float u=per/.034+chain;float f=fract(u);float th=max(abs(prof-.004)-.0055,abs(p.x)-.0085);r=mi(r,vec2(th*.8,9.));
+ float tt=max(max(-(prof-.006),prof-.008-.017*(1.-f)),max(abs(p.x)-.0095,abs(f-.42)*.034-.0125));r=mi(r,vec2(tt*.55,10.));
+ p=p0;
+ // 엔진 몸통
+ vec3 b=p-vec3(.012,.0,.0);float e=bx(b,vec3(.062,.068,.115),.022);e=sm(e,bx(b-vec3(.018,.052,-.03),vec3(.045,.035,.065),.018),.02);e=max(e,-bx(b-vec3(-.064,.0,-.02),vec3(.008,.036,.05),.004));r=mi(r,vec2(e,8.));
+ for(int i=0;i<5;i++)r=mi(r,vec2(bx(b-vec3(-.058,-.028+float(i)*.014,-.02),vec3(.006,.0035,.05),.001),9.));
+ r=mi(r,vec2(max(length(b.yz-vec2(.0,.062))-.03,abs(b.x+.062)-.008),5.));
+ r=mi(r,vec2(max(length(b.yz-vec2(.0,.062))-.009,abs(b.x+.072)-.006),6.));
+ r=mi(r,vec2(cap(b,vec3(.03,.05,.07),vec3(.03,.098,.1),.016,.013),5.));
+ // 앞 손잡이와 손 보호대
+ float h=cap(p,vec3(-.085,-.04,.03),vec3(-.085,.1,.03),.0115,.0115);h=sm(h,cap(p,vec3(-.085,.1,.03),vec3(.085,.118,.03),.0125,.0125),.02);h=sm(h,cap(p,vec3(.085,.118,.03),vec3(.085,.0,.03),.0115,.0115),.02);r=mi(r,vec2(h,9.));
+ r=mi(r,vec2(bx((p-vec3(0.,.11,.105)),vec3(.05,.03,.004),.003),9.));
+ float bh=cap(p,vec3(.01,.03,-.1),vec3(.01,.0,-.27),.021,.021);r=mi(r,vec2(bh,9.));
+ vec3 lh=vec3(p.z-.03,-(p.y-.112),p.x+.0);r=mi(r,hand(lh,-1.,.0,.013,vec3(-.42,.33,-.3)));
+ r=mi(r,hand(p-vec3(.01,.01,0.),1.,-.18,.021,vec3(.2,-.3,-.56)));return r;}
+vec2 nailMap(vec3 p){
+ vec2 r=vec2(1e9,0.);vec3 b=p-vec3(0,.012,0);
+ float e=cyl(b,.04,-.13,.2)-.004;e=sm(e,bx(b-vec3(0,-.03,-.03),vec3(.03,.035,.1),.012),.02);r=mi(r,vec2(e,11.));
+ r=mi(r,vec2(cyl(b,.047,-.15,-.125)-.002,5.));
+ r=mi(r,vec2(cyl(b,.037+.008*step(0.,sin(b.z*230.)),.2,.31),5.));
+ vec3 q=b;q.xy*=rt(chain*2.0944);for(int i=0;i<3;i++){q.xy*=rt(2.0944);vec3 c=q-vec3(0,.021,0);r=mi(r,vec2(max(cyl(c,.0125,.3,.74),-cyl(c,.0075,.7,.8)),0.));}
+ r=mi(r,vec2(cyl(b,.0385,.69,.712)-.001,5.));r=mi(r,vec2(cyl(b,.0385,.5,.515)-.001,6.));
+ // 못이 꽂힌 원형 탄창
+ vec3 d=p-vec3(0,.084,.075);d.xz*=rt(chain*.4);float rr=length(d.xz);float pan=max(rr-.088,abs(d.y)-.013)-.003;pan=max(pan,-max(abs(rr-.05)-.014,.008-d.y));r=mi(r,vec2(pan,9.));
+ r=mi(r,vec2(max(rr-.014,abs(d.y)-.022),6.));
+ float a=atan(d.z,d.x),k=6.2832/18.;a=mod(a+k*.5,k)-k*.5;vec3 n=vec3(rr*cos(a)-.072,d.y,rr*sin(a));r=mi(r,vec2(max(length(n.xz)-.0085,abs(n.y-.021)-.003)*.8,10.));r=mi(r,vec2(max(length(n.xz)-.004,abs(n.y-.01)-.012)*.8,10.));
+ // 공기 호스
+ float h=cap(p,vec3(-.03,.0,-.1),vec3(-.12,-.01,-.13),.014,.014);h=sm(h,cap(p,vec3(-.12,-.01,-.13),vec3(-.2,-.12,-.12),.014,.014),.03);h=sm(h,cap(p,vec3(-.2,-.12,-.12),vec3(-.2,-.4,-.2),.014,.014),.03);r=mi(r,vec2(h-.0015*sin(p.y*420.),9.));r=mi(r,vec2(cap(p,vec3(-.035,.0,-.1),vec3(-.065,-.004,-.11),.019,.017),6.));
+ r=mi(r,vec2(cyl(p-vec3(0,-.03,0),.026,.33,.52)-.003,1.));r=mi(r,vec2(bx(p-vec3(0,-.02,.33),vec3(.012,.03,.02),.004),5.));
+ float st=cap(p,vec3(0,-.02,-.12),vec3(0,-.045,-.27),.026,.025);r=mi(r,vec2(st,9.));
+ r=mi(r,hand(p-vec3(0,-.03,0),-1.,.43,.03,vec3(-.33,-.3,.02)));r=mi(r,hand(p,1.,-.2,.03,vec3(.17,-.33,-.56)));return r;}
+vec2 map(vec3 w){vec3 p=toG(w);if(saw>.5)return sawMap(p);if(nail>.5)return nailMap(p);
+ vec2 r=vec2(1e9,0.);
+ float b=cyl(p-vec3(0,.034,0),.0215,.1,.98);b=max(b,-cyl(p-vec3(0,.034,0),.0165,.9,1.2));
+ b=min(b,cyl(p-vec3(0,.034,0),.0245,.955,.975));
+ b=min(b,bx(p-vec3(0,.058,.52),vec3(.0045,.004,.42),.001));
+ b=min(b,length(p-vec3(0,.068,.95))-.0065);
+ b=min(b,cyl(p-vec3(0,-.012,0),.018,.1,.83));b=min(b,cyl(p-vec3(0,-.012,0),.0215,.8,.845));
+ b=min(b,bx(p-vec3(0,.012,.78),vec3(.0245,.045,.011),.004));
+ r=mi(r,vec2(b,0.));
+ float rc=bx(p-vec3(0,.012,.0),vec3(.0285,.05,.145),.013);
+ rc=max(rc,-bx(p-vec3(.032,.03,.025),vec3(.012,.0135,.052),.004));
+ rc=max(rc,-bx(p-vec3(0,.064,-.02),vec3(.003,.004,.1),.001));
+ rc=min(rc,length((p-vec3(.0285,-.012,-.07))*vec3(.5,1,1))-.0065);
+ rc=min(rc,length((p-vec3(-.0285,-.012,-.05))*vec3(.5,1,1))-.0065);
+ r=mi(r,vec2(rc,5.));
+ r=mi(r,vec2(bx(p-vec3(.026,.03,.025-pump*.06),vec3(.0035,.0115,.05),.002),6.));
+ float pz=.49-pump*.17;
+ float fo=cyl(p-vec3(0,-.008,0),.036-.0035*smoothstep(.2,.9,sin((p.z-pz)*330.)),pz-.1,pz+.1)-.003;
+ r=mi(r,vec2(fo,1.));
+ float st=cap(p,vec3(0,.004,-.13),vec3(0,-.035,-.27),.025,.024);st=sm(st,cap(p,vec3(0,-.035,-.27),vec3(0,-.085,-.6),.026,.043),.03);
+ r=mi(r,vec2(st,1.));
+ vec3 q=p;
+ if(load<.01)r=mi(r,hand(p,-1.,pz,.036,vec3(-.33,-.33,pz-.42)));
+ else{vec3 h=p-vec3(-.058-.07*(1.-load),-.012-.1*(1.-load),.03);h.xy*=rt(-.35);h.xz*=rt(-.35);
+  r=mi(r,hand(h,-1.,.05,.02,vec3(-.2,-.24,-.3)));
+  float sh=cyl(h-vec3(0,.0,0),.0125,.03,.12);r=mi(r,vec2(sh,h.z<.048?6.:7.));}
+ r=mi(r,hand(p,1.,-.185,.03,vec3(.17,-.33,-.56)));
+ return r;}
+vec3 nor(vec3 p){vec2 e=vec2(.0007,0);return normalize(vec3(map(p+e.xyy).x-map(p-e.xyy).x,map(p+e.yxy).x-map(p-e.yxy).x,map(p+e.yyx).x-map(p-e.yyx).x));}
+void main(){vec2 uv=(gl_FragCoord.xy-vec2(.5,.5)*R)/R.y;uv.y-=.0;
+ vec3 rd=normalize(vec3(uv*vec2(1.,1.)*.8+vec2(.02,-.325),-1.)),ro=vec3(0);
+ float t=.12;vec2 h;bool hit=false;for(int i=0;i<170;i++){h=map(ro+rd*t);if(h.x<.0005){hit=true;break;}t+=h.x*.75;if(t>2.2)break;}
+ vec3 col=vec3(0);float a=0.;
+ if(hit){vec3 p=ro+rd*t,n=nor(p),g=toG(p);a=1.;int m=int(h.y+.5);
+  float f=fb(g*70.),f2=fb(g*22.+5.),fine=ns(g*420.);
+  vec3 al;float sp=.3,gl=20.;
+  if(m==0){al=mix(vec3(.17,.17,.18),vec3(.3,.17,.09),smoothstep(.48,.66,f2));al*=.75+.5*f;sp=1.1;gl=24.;}
+  else if(m==5){al=mix(vec3(.24,.235,.23),vec3(.36,.2,.1),smoothstep(.46,.62,f2));al*=.7+.6*f;al=mix(al,vec3(.5),step(.63,fb(g*vec3(40,200,20)))*.6);sp=.9;gl=18.;}
+  else if(m==1){float w=fb(vec3(g.xy*70.,g.z*9.));al=mix(vec3(.2,.09,.035),vec3(.52,.27,.11),smoothstep(.25,.65,w));sp=.35;gl=22.;}
+  else if(m==2){al=mix(vec3(.15,.1,.07),vec3(.3,.19,.12),f*1.1);al=mix(al,vec3(.5,.36,.24),smoothstep(.56,.68,f2)*.5);n=normalize(n+.35*(vec3(ns(g*150.),ns(g*150.+9.),ns(g*150.+19.))-.5));sp=.45;gl=14.;}
+  else if(m==3){al=vec3(.16,.1,.07)*(.6+f);sp=.3;}
+  else if(m==4){al=mix(vec3(.2,.165,.12),vec3(.42,.36,.27),f*1.2);sp=.04;}
+  else if(m==8){al=mix(vec3(.5,.075,.03),vec3(.36,.05,.03),f);float chip=fb(g*vec3(34.,30.,34.)+11.);al=mix(al,vec3(.3,.29,.28),smoothstep(.53,.56,chip));sp=.45;gl=20.;}
+  else if(m==11){al=mix(vec3(.5,.31,.06),vec3(.36,.2,.04),f);float chip=fb(g*vec3(34.,30.,34.)+4.);al=mix(al,vec3(.25,.24,.23),smoothstep(.52,.55,chip));sp=.5;gl=20.;}
+  else if(m==9){al=vec3(.075,.07,.07)*(.7+f);sp=.35;gl=16.;}
+  else if(m==10){al=vec3(.55,.53,.5)*(.7+.5*f);sp=1.3;gl=12.;}
+  else if(m==6){al=vec3(.62,.46,.2)*(.7+.5*f);sp=1.;}
+  else {al=vec3(.5,.06,.04);sp=.3;}
+  // 말라붙은 피
+  float bl=smoothstep(.53,.58,fb(g*31.+3.)+(m==4?.03:0.)+(m==2?.03:0.)-(m==0?.02:0.));al=mix(al,vec3(.15,.008,.008),bl*.9);sp=mix(sp,.7,bl);
+  float ao=1.;for(int i=1;i<6;i++){float d=float(i)*.009;ao-=max(0.,d-map(p+n*d).x)*(11./float(i));}ao=clamp(ao,.08,1.);
+  vec3 L=normalize(vec3(-.45,.85,.2)),L2=normalize(vec3(.8,.25,-.35));
+  float sh=1.;float s=.012;for(int i=0;i<26;i++){float d=map(p+n*.002+L*s).x;sh=min(sh,12.*d/s);s+=clamp(d,.004,.03);if(sh<.0||s>.4)break;}sh=clamp(sh,0.,1.);
+  float df=max(dot(n,L),0.)*sh,d2=max(dot(n,L2),0.);
+  vec3 hv=normalize(L-rd);
+  col=al*(vec3(1.15,.96,.74)*df+vec3(.75,.25,.13)*d2*.8+vec3(.15,.13,.13)*ao);
+  col+=sp*pow(max(dot(n,hv),0.),gl)*sh*vec3(.9,.8,.65)+sp*pow(max(dot(n,normalize(L2-rd)),0.),gl)*vec3(.4,.13,.06);
+  col*=mix(.35,1.,ao);
+  if(flash>0.){vec3 fl=vec3(0,.034,1.05);float dd=length(g-fl);col+=al*vec3(3.4,1.9,.7)*flash*max(dot(n,normalize(vec3(0,.1,-1.)-p*vec3(1,1,0))),.12)/(1.+dd*dd*7.);}
+  col*=.93+.14*fine;
+  col=pow(col,vec3(1./1.9));}
+ // 총구 화염
+ if(flash>0.){ // 총구 위치를 화면에 투영
+  vec2 best=vec2(0);float bd=1e9;vec3 mp=vec3(.085,-.255+lift,-.43);vec3 v=nail>.5?vec3(0,.012,.78):vec3(0,.034,1.02);
+  v.xy=v.xy*transpose(rt(roll));v.xz=v.xz*transpose(rt(.085));v.yz=v.yz*transpose(rt(.0+recoil*.1));v.z-=recoil*.09;v.z=-v.z;v+=mp;
+  vec2 sp=(v.xy/-v.z-vec2(.02,-.325))/.8;vec2 q=uv-sp;float r=length(q),an=atan(q.y,q.x);
+  float st=.06+.13*pow(abs(sin(an*3.5+.6)),7.)*(.35+ns(vec3(an*2.3+4.,2.,9.*flash)))+.07*ns(vec3(an*5.,2.,7.*flash))+.13*(ns(vec3(q*34.,flash*5.))-.5);
+  st*=flash;float k=1.-r/st;
+  if(k>0.&&(a<.5||t>.8||k>.3)){a=1.;k+=(ns(vec3(q*60.,1.))-.5)*.25;col=k>.5?vec3(1.,.93,.66):k>.26?vec3(.98,.65,.2):k>.1?vec3(.86,.25,.13):vec3(.5,.07,.06);}}
+ o=vec4(col,a);}`;
+const sh=(t,s)=>{const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(x));return x};
+const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,`#version 300 es
+void main(){vec2 v=vec2(gl_VertexID%2,gl_VertexID/2)*4.-1.;gl_Position=vec4(v,0,1);}`));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,fs));gl.linkProgram(p);gl.useProgram(p);
+window.bake=(f)=>{const U=n=>gl.getUniformLocation(p,n);gl.viewport(0,0,W*S,H*S);gl.uniform2f(U('R'),W*S,H*S);
+ for(const k of['pump','recoil','flash','roll','load','lift','saw','chain','thrust','nail'])gl.uniform1f(U(k),f[k]||0);
+ gl.clearColor(0,0,0,0);gl.clear(16384);gl.drawArrays(gl.TRIANGLES,0,3);
+ const d=new Uint8Array(W*H*S*S*4);gl.readPixels(0,0,W*S,H*S,gl.RGBA,gl.UNSIGNED_BYTE,d);
+ const k=document.createElement('canvas');k.width=W;k.height=H;const x=k.getContext('2d'),im=x.createImageData(W,H);
+ for(let y=0;y<H;y++)for(let i=0;i<W;i++){let r=0,g=0,b=0,a=0;for(let v=0;v<S;v++)for(let u=0;u<S;u++){const q=(((H-1-y)*S+v)*W*S+i*S+u)*4;if(d[q+3]>127){a++;r+=d[q];g+=d[q+1];b+=d[q+2]}}
+  if(a<5)continue;const n=BAYER[(y&3)*4+(i&3)]*26,c=PAL[nearest(r/a*1.04+n,g/a*1.02+n,b/a+n)],q=(y*W+i)*4;im.data.set([...c,255],q)}
+ x.putImageData(im,0,0);return k.toDataURL()};window.ready=1;
+</script>
