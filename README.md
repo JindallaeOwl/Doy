@@ -41,7 +41,7 @@ python3 -m http.server 8000
 
 - `js/main.js` 플레이어, 무기, HUD, 루프
 - `js/enemy.js` 적 AI, 모션, 부위 파괴 / `js/demons.js` 적 5종의 조형
-- `js/spawn.js` 판마다 적의 종류, 수, 자리를 새로 뽑는 배치
+- `js/spawn.js` 판마다 적과 아이템의 배치를 새로 뽑는다
 - `js/worm.js` 뱃속 전용 기생충의 조형과 행동
 - `js/physics.js` 입자 물리 / `js/gore.js` 장기, 피, 핏자국 / `js/nails.js` 못과 벽 꽂기
 - `js/levels.js` 구역 데이터(지형, 조명, 적과 보급품 배치) / `js/props.js` 촛대, 뼈 무더기, 매달린 고기 / `js/ossuary.js` 납골 벽에 박힌 입체 뼈

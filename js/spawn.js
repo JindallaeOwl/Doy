@@ -6,8 +6,8 @@ const MOOD = { // 방의 성격마다 나오는 비율
 };
 const last = {}, R = Math.random, pickW = w => { let r = R() * w.reduce((s, o) => s + o[1], 0); for (const [k, v] of w) if ((r -= v) <= 0) return k; return w[0]?.[0]; };
 export const anyKind = lv => pickW(Object.entries({ A: 3, C: 3, B: 2, E: 2, D: 1, F: lv.soft ? 2 : 0 }));
-function room(x, z, max) { // 그 자리에서 오르내리며 걸어 다닐 수 있는 칸들. 턱 아래로 떨어져 갇히는 곳은 빠진다
-  const s = Math.floor(z) * N + Math.floor(x), d = new Map([[s, 0]]), q = [s]; for (let h = 0; h < q.length; h++) { const i = q[h], l = d.get(i); if (l >= max) continue; for (const e of [1, -1, N, -N]) { const j = i + e; if (!d.has(j) && F[j] < SOLID && Math.abs(F[j] - F[i]) < .44 && C[j] - F[j] > 1.9) { d.set(j, l + 1); q.push(j); } } } return q;
+function room(x, z, max, dry) { // 그 자리에서 오르내리며 걸어 다닐 수 있는 칸들. 턱 아래로 떨어져 갇히는 곳은 빠진다
+  const s = Math.floor(z) * N + Math.floor(x), d = new Map([[s, 0]]), q = [s]; for (let h = 0; h < q.length; h++) { const i = q[h], l = d.get(i); if (l >= max) continue; for (const e of [1, -1, N, -N]) { const j = i + e; if (!d.has(j) && !(dry && liquidAt(j % N, Math.floor(j / N)) > -90) && F[j] < SOLID && Math.abs(F[j] - F[i]) < .44 && C[j] - F[j] > 1.9) { d.set(j, l + 1); q.push(j); } } } return q;
 }
 function place(k, slot, used, lv) {
   const [x0, z0] = slot, L = slot.room ||= room(x0, z0, 8);
@@ -24,3 +24,13 @@ export function roll(lv, id) {
   }); return out;
 }
 export const costOf = L => L.reduce((s, f) => s + COST[f[0]], 0);
+// 아이템: 총량은 그대로 두고, 진행 순서가 비슷한 자리끼리 내용물을 섞은 뒤 그 자리 주변에서 새로 놓을 곳을 고른다
+export function rollItems(lv, far, mix = true) {
+  const at = L => L.map(o => { const x = o.x, z = o.z; return { ...o, d: far(x, z) }; }), all = at([...lv.boxes.map(([x, z, n]) => ({ x, z, n })), ...lv.meds.map(([k, x, z]) => ({ x, z, k }))]).sort((a, b) => a.d - b.d);
+  const what = all.map((o, i) => ({ o, s: i + (mix ? R() * 4 : 0) })).sort((a, b) => a.s - b.s).map(q => q.o), used = [], out = { boxes: [], meds: [] };
+  all.forEach((slot, i) => {
+    const w = what[i], L = room(slot.x, slot.z, 7, 1); let p = null;
+    for (let t = 0; t < 40 && !p; t++) { const c = L[Math.floor(R() * L.length)], x = c % N + .5 + (R() - .5) * .4, z = Math.floor(c / N) + .5 + (R() - .5) * .4; if (liquidAt(x, z) > -90 || inExit(x, z, .6) || Math.hypot(x - lv.start[0], z - lv.start[2]) < 2 || used.some(u => Math.hypot(u[0] - x, u[1] - z) < 2.2) || (lv.heaps || []).some(h => Math.hypot(h[0] - x, h[1] - z) < 1.1 * (h[2] || 1))) continue; p = [x, z]; }
+    p ||= [slot.x, slot.z]; used.push(p); if (w.k) out.meds.push([w.k, ...p]); else out.boxes.push(w.n === undefined ? p : [...p, w.n]);
+  }); return out;
+}

@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { G, postMat, gunMat, clayMat } from './shaders.js';
-import { roll, anyKind, costOf } from './spawn.js';
+import { roll, rollItems, anyKind, costOf } from './spawn.js';
 import { Worm, initWorm } from './worm.js';
 import { initBatch, batch } from './batch.js';
 import { core, initCore, placeCore, stepCore, coreRay, hitCore, burstCore } from './core.js';
@@ -133,8 +133,9 @@ function pick() { if (P.dead) return; for (const g of [...gibs]) { const p = g.b
 // ───── 배치와 웨이브
 const make = (k, ...a) => k === 'F' ? new Worm(...a) : new Demon(k, ...a);
 let wave = 0, waveT = 0; const wavesOnDie = e => { e.onDie = q => { const p = q.pos.clone(); p.y += .7; if (Math.random() < .7 || P.res + P.mag < 10 && P.nail < 40) box(p.x, p.z, { B: 8, D: 14 }[q.k] || 5, p, V(rnd(1), 2.6, rnd(1))); if (q.k === 'B' && Math.random() < .3) med('mol', 0, 0, p.clone(), V(rnd(1.5), 3, rnd(1.5))); if (q.k === 'D' && Math.random() < .5) med('ban', 0, 0, p.clone(), V(rnd(1.5), 3, rnd(1.5))); }; return e; };
+function newItems() { flow(LV.start[0], LV.start[2]); const d = Int16Array.from(dist); flowT = 0; return rollItems(LV, (x, z) => { const v = d[Math.floor(z) * WN + Math.floor(x)]; return v < 0 ? 999 : v; }, !boss.seen); }
 function populate() {
-  for (const b of LV.boxes) box(...b); for (const m of LV.meds) med(...m); if (boss.seen) return;
+  const it = newItems(); for (const b of it.boxes) box(...b); for (const m of it.meds) med(...m); if (boss.seen) return;
   for (const [k, x, z, y] of roll(LV, lvI)) wavesOnDie(make(k, x, z, y));
   LV.spawn.map(s => [Math.random(), s]).sort((a, b) => a[0] - b[0]).slice(0, Math.min(loops * 3, 9)).forEach(([, s]) => { if (Math.hypot(s[0] - P.pos.x, s[1] - P.pos.z) > 9) wavesOnDie(make(anyKind(LV), ...s, rnd(3))); });
 }
@@ -259,5 +260,5 @@ let mT = 0; function mood(paused) {
   music({ lv: lvI, heat: h >= 3.5 ? 3 : h >= 1.6 ? 2 : h > 0 ? 1 : 0, boss: boss.st === 1 ? 1 : boss.st === 2 && boss.e?.dying === undefined ? boss.e.open > .4 ? 3 : 2 : 0, dead: P.dead ? 1 : 0, paused: paused ? 1 : 0 });
 }
 function loop(now) { requestAnimationFrame(loop); let dt = Math.min(.1, (now - prev) / 1000 || 0); prev = now; const paused = dev.open || hadLock && !locked && !touch && !P.dead; if (paused || document.hidden) saw(0); stepWheel(); if ((mT -= dt) < 0 || paused) { mT = .15; mood(paused || wh.on); } if (!paused) { if (stop > 0) { stop -= dt; } else { acc += wh.on ? dt * .14 : dt; let n = 0; while (acc >= 1 / 60 && n++ < 4) { sim(1 / 60); acc -= 1 / 60; } if (n > 4) acc = 0; } } draw(dt); }
-initNails(scene); if (!restore()) populate(); await loading; window.__g = { core, cells, bottles, shatter, ignite, throwMol, wh, stepWheel, med, mood, musicState, boss, startBoss, dev, lod: () => lodWorld(P.eye), bones: () => scene.children.filter(o => o.isGroup && o.userData.tris).map(o => [o.visible, o.userData, o.children.length]), go, exit, openExit, LEVELS, lv: () => lvI, flow, dist, floorAt, liquidAt, decal, fly, stuck, pins, pin, P, enemies, gibs, limbs, guts, shoot, sim, draw, key, roll, costOf, gun, Demon, Worm, make, shots, trace, swap, stepGun, start: () => { started = 1; }, G, scene, cam, R, reset, box, waves, shots };
+initNails(scene); if (!restore()) populate(); await loading; window.__g = { core, cells, bottles, shatter, ignite, throwMol, wh, stepWheel, med, mood, musicState, boss, startBoss, dev, lod: () => lodWorld(P.eye), bones: () => scene.children.filter(o => o.isGroup && o.userData.tris).map(o => [o.visible, o.userData, o.children.length]), go, exit, openExit, LEVELS, lv: () => lvI, flow, dist, floorAt, liquidAt, decal, fly, stuck, pins, pin, P, enemies, gibs, limbs, guts, shoot, sim, draw, key, roll, costOf, newItems, gun, Demon, Worm, make, shots, trace, swap, stepGun, start: () => { started = 1; }, G, scene, cam, R, reset, box, waves, shots };
 if (!new URLSearchParams(location.search).has('test')) requestAnimationFrame(loop); window.ready = 1;
