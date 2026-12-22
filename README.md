@@ -35,7 +35,7 @@ python3 -m http.server 8000
 - `js/main.js` 플레이어, 무기, HUD, 루프
 - `js/enemy.js` 적 AI, 모션, 부위 파괴 / `js/demons.js` 적 5종의 조형
 - `js/physics.js` 입자 물리 / `js/gore.js` 장기, 피, 핏자국 / `js/nails.js` 못과 벽 꽂기
-- `js/levels.js` 구역 데이터(지형, 조명, 적과 보급품 배치) / `js/props.js` 촛대, 뼈 무더기, 매달린 고기
+- `js/levels.js` 구역 데이터(지형, 조명, 적과 보급품 배치) / `js/props.js` 촛대, 뼈 무더기, 매달린 고기 / `js/ossuary.js` 납골 벽에 박힌 입체 뼈
 - `js/world.js` 지형 생성과 충돌 / `js/shaders.js`, `js/textures.js`, `js/palette.js` 화면 질감
 - `assets/weapon/` 손과 무기 이미지(340×210 PNG). 같은 이름과 크기로 바꾸면 교체됩니다
 - `tools/` 개발용. `node tools/bake.js`는 무기 이미지를 다시 굽고, `node tools/play.js <포트> <출력 폴더> <장면>`은 장면 테스트를 실행합니다(Playwright 필요)

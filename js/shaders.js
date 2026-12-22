@@ -21,10 +21,26 @@ void main(){vec3 u=vUV;float k=floor(uTime*9.)/9.;bool liq=abs(u.z-12.)<.1;if(li
 vec3 t=texture(uWorld,u).rgb;vec3 l=vL+dyn(vP,normalize(vN));if(liq){vec3 v=normalize(cameraPosition-vP);l*=.8+1.1*pow(1.-max(v.y,0.),3.);}if(abs(u.z-13.)<.1&&t.r>t.b*2.2&&t.r>.3)l=vec3(.95)*(.8+.2*uFlick);if(vP.y<uPit.y-.08&&all(greaterThan(vP.xz,uPit.xz-.09))&&all(lessThan(vP.xz,uPit.xz+3.09)))t*=exp((vP.y-uPit.y)*.95);o=vec4(fog(t*band(l)*1.45,distance(vP,cameraPosition)),1);}`
 });
 const CLAYV = `${SNAP}${HASH}in vec4 aCol;in float aMat;uniform float uSeed,uWob,uGrid;out vec3 vO,vC,vW;out vec3 vN;flat out float vM;out float vAO;
+#ifdef BONES
+in vec3 aIA,aIF,aIK;uniform float uFlick;out vec3 vIA,vIK;
+#endif
 void main(){vec3 p=position;vec3 q=floor(p*90.+.5);vec3 j=vec3(h3(q+uSeed),h3(q.yzx+uSeed*1.7+3.),h3(q.zxy+uSeed*2.3+7.))-.5;
-p+=j*uWob;vec4 w=modelMatrix*vec4(p,1);vO=position;vC=aCol.rgb;vAO=aCol.a;vM=aMat;vW=w.xyz;vN=mat3(modelMatrix)*normal;gl_Position=snap(projectionMatrix*viewMatrix*w,uGrid);}`;
-const CLAYF = `precision highp float;precision highp sampler2DArray;uniform sampler2DArray uClay;uniform vec3 uAmb,uKey;uniform vec4 uHole[10];uniform int uNH;uniform float uBlood,uSeed,uDens;
+p+=j*uWob;mat4 mm=modelMatrix;
+#ifdef BONES
+mm=mm*instanceMatrix;vIA=aIA+aIF*uFlick;vIK=aIK;
+#endif
+vec4 w=mm*vec4(p,1);vO=position;vC=aCol.rgb;vAO=aCol.a;vM=aMat;vW=w.xyz;vN=mat3(mm)*normal;gl_Position=snap(projectionMatrix*viewMatrix*w,uGrid);}`;
+const CLAYF = `precision highp float;precision highp sampler2DArray;uniform sampler2DArray uClay;
+#ifndef BONES
+uniform vec3 uAmb,uKey;
+#endif
+uniform vec4 uHole[10];uniform int uNH;uniform float uBlood,uSeed,uDens;
 in vec3 vO,vC,vW,vN;flat in float vM;in float vAO;out vec4 o;${LIGHT}${HASH}
+#ifdef BONES
+in vec3 vIA,vIK;
+#define uAmb vIA
+#define uKey vIK
+#endif
 void main(){vec3 s=(floor(vO*uDens)+.5)/uDens;float rim=9.;
 for(int i=0;i<uNH;i++){float d=distance(s,uHole[i].xyz)+(h3(floor(vO*uDens))-.5)*.022-uHole[i].w;rim=min(rim,d);}
 if(rim<0.)discard;
@@ -43,6 +59,7 @@ export function clayMat(o = {}) {
     uniforms: { ...G, uAmb: { value: new T.Vector3(.4, .35, .3) }, uKey: { value: new T.Vector3(0, 1, 0) }, uSeed: { value: 1 }, uWob: { value: o.wob ?? .004 }, uGrid: { value: o.grid ?? 1.6 }, uDens: { value: o.dens ?? 56 }, uBlood: { value: o.blood ?? 0 }, uNH: { value: 0 }, uHole: { value: Array.from({ length: 10 }, () => new T.Vector4()) } }
   });
 }
+export const boneMat = clayMat({ wob: 0, blood: .07 }); boneMat.defines = { BONES: 1 };
 export const nailMat = new T.ShaderMaterial({
   uniforms: G, glslVersion: T.GLSL3, vertexShader: `${SNAP}in vec3 aL;out vec3 vL,vW,vN,vO;void main(){vec4 w=instanceMatrix*vec4(position,1);vO=position;vL=aL;vW=w.xyz;vN=mat3(instanceMatrix)*normal;gl_Position=snap(projectionMatrix*viewMatrix*w,1.);}`,
   fragmentShader: `precision highp float;in vec3 vL,vW,vN,vO;out vec4 o;${LIGHT}${HASH}void main(){vec3 n=normalize(vN);float h=h3(floor(vO*160.)+2.);vec3 t=mix(vec3(.62,.6,.57),vec3(.4,.2,.1),step(.72,h));if(vO.y<-.02)t=vec3(.3,.04,.03);vec3 l=(vL*1.3+.12)*(.55+.45*n.y)+dyn(vW,n);o=vec4(fog(t*band(l)*1.6,distance(vW,cameraPosition)),1);}`
