@@ -98,6 +98,6 @@ function stepGibs(dt) {
     o.sq *= Math.exp(-dt * 9); o.g.position.copy(p); o.g.children[0].quaternion.copy(o.roll); if (o.pv) { o.g.children[0].position.copy(o.pv).applyQuaternion(o.roll).negate(); } o.g.scale.set(1 + o.sq * .4, 1 - o.sq * .5, 1 + o.sq * .4); if (o.melt) o.g.scale.multiplyScalar(Math.max(.05, 1 - o.melt / 5));
   } for (let i = gibs.length - 1; i >= 0; i--) if (gibs[i].melt > 4.8) killGib(gibs[i]);
 }
-export function popGib(o, dir) { const p = o.b.p[0].clone(); sfx('burst', p, .8); spray(p, dir, 26, 4, .9, .024); meat(p, a.copy(dir).multiplyScalar(2).clone(), 4, .8); killGib(o); }
+export function popGib(o, dir) { const p = o.b.p[0].clone(); sfx('burst', p, .8); spray(p, dir, 26, 4, .9, .024); if (!/^(meat|bone|ribBit)/.test(o.name)) meat(p, a.copy(dir).multiplyScalar(2).clone(), 4, .8); killGib(o); } // 살점과 뼛조각은 더 쪼개지지 않고 피만 남긴다
 export function stepGore(dt) { stepGibs(dt); for (const g of guts) g.update(); stepVessels(dt); stepDrops(dt); }
 export function resetGore() { while (gibs.length) killGib(gibs[0]); while (guts.length) guts.pop().kill(); emitters.length = 0; for (const o of D) o.on = 0; cover.clear(); cell.fill(null); const g = decals.geometry.attributes.aP; g.array.fill(0); g.clearUpdateRanges(); g.needsUpdate = true; }
