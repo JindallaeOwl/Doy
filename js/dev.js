@@ -16,7 +16,7 @@ export function initDev({ jump, act, spawn, boss, onOpen, onClose }) {
   const run = fn => () => { fn(); close(); }, go = PLACES.map(([, ...p]) => run(() => p[0] === 'boss' ? boss() : jump(...p)));
   let s = sec('이동'); PLACES.forEach(([n], i) => btn(s, n, go[i], String(i + 1)));
   s = sec('켜고 끄기'); for (const [k, n] of [['god', '무적'], ['ammo', '예비 탄약 무한'], ['freeze', '적 멈추기']]) { const i = btn(s, n, () => { dev[k] ^= 1; i.textContent = dev[k] ? '켜짐' : '꺼짐'; i.className = dev[k] ? 't' : ''; }, '꺼짐'); toggles.push(i); }
-  s = sec('실행'); btn(s, '체력과 탄약 채우기', run(() => act('fill'))); btn(s, '적 모두 없애기', run(() => act('clear'))); btn(s, '출구 바로 열기', run(() => act('exit')));
+  s = sec('실행'); btn(s, '체력과 탄약 채우기', run(() => act('fill'))); btn(s, '적 모두 없애기', run(() => act('clear'))); btn(s, '출구 바로 열기', run(() => act('exit'))); btn(s, '저장 지우고 새 게임', run(() => act('new')));
   s = sec('앞에 소환'); for (const [k, n] of FOES) btn(s, n, run(() => spawn(k)));
   addEventListener('keydown', e => { // 메뉴가 열려 있으면 게임 쪽 입력으로 넘기지 않는다
     if (e.code === 'Backquote') { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) dev.open ? close() : show(); return; } if (!dev.open) return; e.stopImmediatePropagation(); if (e.repeat && !/^Arrow/.test(e.code)) return;

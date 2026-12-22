@@ -135,6 +135,7 @@ function populate() {
 const exit = { on: 0, t: 0, lid: 0, path: [], call: 0, fade: 0, go: 0 }; let loops = 0, kit = null; const boss = { st: 0, t: 0, seen: 0, e: null }; // st: 0 없음, 1 바닥 아래에서 부르는 중, 2 싸우는 중, 3 죽음
 const exV = () => V(LV.exit.x + 1.5, LV.exit.y, LV.exit.z + 1.5);
 function openExit() {
+  save(1);
   exit.on = 1; exit.t = boss.st === 3 ? 2 : 0; exit.call = 3; setPlug(0); exit.path = route(P.pos.x, P.pos.z); setExit(1); const { x, z } = LV.exit, c = exV(); wipe(x - .6, z - .6, x + 3.6, z + 3.6);
   for (const b of bodies) if (inExit(b.p[0].x, b.p[0].z, .6)) b.wake(); sfx('maw', c, 2.5); P.shake = Math.min(1, P.shake + Math.max(.25, 1 - c.distanceTo(P.pos) / 26)); for (let i = 0; i < 5; i++) spray(V(c.x + rnd(1.2), c.y + .1, c.z + rnd(1.2)), YU, 16, 4.5, .8, .03);
 }
@@ -159,7 +160,7 @@ function stepBoss(dt) {
   } else if (boss.st === 2) { const k = LS[Math.min(LS.length - 1, Math.floor(boss.t * 9))]; if (k !== exit.lid) setLid(exit.lid = k); }
 }
 function startBoss() {
-  const c = exV(), { x, z } = LV.exit; Object.assign(boss, { st: 2, t: 0, seen: 1 }); exit.path = []; setExit(1); setPlug(1); wipe(x - .3, z - .3, x + 3.3, z + 3.3); for (const b of bodies) if (inExit(b.p[0].x, b.p[0].z, .6)) b.wake(); sfx('maw', c, 3); sfx('roarX', c, 3); P.shake = 1;
+  const c = exV(), { x, z } = LV.exit; Object.assign(boss, { st: 2, t: 0, seen: 1 }); save(); exit.path = []; setExit(1); setPlug(1); wipe(x - .3, z - .3, x + 3.3, z + 3.3); for (const b of bodies) if (inExit(b.p[0].x, b.p[0].z, .6)) b.wake(); sfx('maw', c, 3); sfx('roarX', c, 3); P.shake = 1;
   if (inExit(P.pos.x, P.pos.z, .4)) { const d = V(P.pos.x - c.x, 0, P.pos.z - c.z); if (d.lengthSq() < .01) d.z = 1; const m = Math.max(Math.abs(d.x), Math.abs(d.z)); P.pos.x = c.x + d.x / m * 1.95; P.pos.z = c.z + d.z / m * 1.95; P.vel.copy(d.normalize().multiplyScalar(8)); }
   for (let i = 0; i < 6; i++) spray(V(c.x + rnd(1.3), c.y + .1, c.z + rnd(1.3)), YU, 18, 6, .8, .034); const jets = []; for (let j = z - 2; j < z + 5; j++) for (let i = x - 2; i < x + 5; i++) if ((i === x - 2 || i === x + 4 || j === z - 2 || j === z + 4) && (i + j) % 2 === 0) jets.push([i + .5, j + .5]);
   boss.e = new Boss(c.x, c.y, c.z, { jets,
@@ -168,19 +169,28 @@ function startBoss() {
     onDead: () => { boss.st = 3; boss.e = null; openExit(); waveT = 0; } });
   boss.e.yaw = Math.atan2(P.pos.x - c.x, P.pos.z - c.z);
 }
+// ───── 체크포인트: 구역에 들어설 때, 구역을 비웠을 때, 보스가 솟을 때 브라우저에 남긴다. 새로고침하면 거기서 이어진다
+const SAVE = 'dosaljang', CAP = { mag: 8, dbl: 2, res: 64, nail: 200, syr: 2, ban: 3, mol: 3 }, noSave = new URLSearchParams(location.search).has('test');
+function save(cleared) { if (noSave) return; const last = lvI === LEVELS.length - 1, d = cleared ? { lv: (lvI + 1) % LEVELS.length, loops: loops + (last ? 1 : 0), boss: 0, kit: { mag: 8, dbl: 2, res: Math.max(20, P.res), nail: Math.max(60, P.nail), syr: P.syr, ban: P.ban, mol: P.mol } } : { lv: lvI, loops, boss: boss.seen, kit }; try { localStorage.setItem(SAVE, JSON.stringify({ v: 1, ...d })); } catch { } }
+function restore() {
+  if (noSave) return false; let d; try { d = JSON.parse(localStorage.getItem(SAVE)); } catch { } if (d?.v !== 1 || !LEVELS[d.lv]) return false;
+  kit = null; if (d.kit) { kit = {}; for (const k in CAP) { const n = Math.floor(d.kit[k]); if (Number.isFinite(n)) kit[k] = Math.max(0, Math.min(CAP[k], n)); } } loops = Math.max(0, Math.floor(d.loops) || 0); place(d.lv); boss.seen = d.boss && LV.boss ? 1 : 0; reset(); exit.fade = 1; return true;
+}
+function place(i) { lvI = i; LV = LEVELS[i]; boss.seen = 0; clearWorld(); if (LV.boss) prepBoss(); loadLevel(scene, LV); placeProps(LV); }
+function newGame() { kit = null; loops = 0; place(0); reset(); exit.fade = 1; }
 function nextLevel() { if (P.dead) return reset(); if (lvI === LEVELS.length - 1) loops++; go((lvI + 1) % LEVELS.length); }
 function go(i) { // 체력과 탄약은 그대로 들고 간다. 죽으면 이 구역에 들어올 때 상태로 되돌아온다
-  lvI = i; LV = LEVELS[i]; boss.seen = 0; clearWorld(); if (LV.boss) prepBoss(); loadLevel(scene, LV); placeProps(LV); Object.assign(P, { hp: Math.max(60, P.hp), mag: 8, dbl: 2, res: Math.max(20, P.res), nail: Math.max(60, P.nail) }); kit = { mag: 8, dbl: 2, res: P.res, nail: P.nail, syr: P.syr, ban: P.ban, mol: P.mol }; arrive(); exit.fade = 1;
+  place(i); Object.assign(P, { hp: Math.max(60, P.hp), mag: 8, dbl: 2, res: Math.max(20, P.res), nail: Math.max(60, P.nail) }); kit = { mag: 8, dbl: 2, res: P.res, nail: P.nail, syr: P.syr, ban: P.ban, mol: P.mol }; save(); arrive(); exit.fade = 1;
 }
 function clearWorld() { resetNails(); resetFire(); gun.lit = 0; for (const e of [...enemies]) e.kill(); while (limbs.length) limbs.pop().kill(); shots.length = 0; boxes.length = 0; resetGore(); setExit(0); setLid(0); setPlug(0); Object.assign(boss, { st: 0, t: 0, e: null, gift: undefined }); Object.assign(exit, { on: 0, t: 0, lid: 0, path: [], go: 0 }); }
 function arrive() { const [x, y, z, yaw] = boss.seen ? LV.boss.again : LV.start; Object.assign(P, { yaw, pitch: 0, vy: 0, sm: 0 }); P.pos.set(x, y, z); P.vel.set(0, 0, 0); wave = 0; waveT = 0; flowT = 0; populate(); }
 function waves(dt) { const live = enemies.filter(e => e.mode !== 'rag'); if (!live.length && !exit.go) waveT += dt; if (!live.length && !exit.on && waveT > 1.6) { waveT = 0; if (!LV.boss) openExit(); else if (!boss.st) { boss.st = 1; boss.t = 0; exit.call = .2; exit.path = route(P.pos.x, P.pos.z); } } if (!live.length && exit.on && waveT > 40 && !P.dead) { wave++; waveT = 0; const far = LV.spawn.map(s => ({ s, d: Math.hypot(s[0] - P.pos.x, s[1] - P.pos.z) })).filter(o => o.d > 9 && !sees(V(o.s[0], floorAt(...o.s) + 1.2, o.s[1]), P.eye)).sort((a, b) => a.d - b.d + rnd(8)); const n = Math.min(far.length, 3 + wave, 8); for (let i = 0; i < n; i++) { const e = wavesOnDie(new Demon(['A', 'C', 'B', 'E', 'A', 'D', 'C', 'E'][(i + (wave > 1 ? wave * 3 : 0)) % 8], ...far[i].s, rnd(3))); e.mode = 'hunt'; } } const rag = enemies.filter(e => e.mode === 'rag').sort((a, b) => a.deadAt - b.deadAt); if (rag.length > 8) { const o = rag[0]; if (o.pos.distanceTo(P.pos) > 6 || rag.length > 11) { for (let i = guts.length - 1; i >= 0; i--) if (guts[i].pin && guts[i].b.p[0].distanceTo(o.R[0]) < .4) { guts[i].kill(); guts.splice(i, 1); } o.kill(); } } }
-function reset() { clearWorld(); Object.assign(P, { hp: 100, mag: 8, res: 24, dbl: 2, nail: 80, syr: 1, ban: 1, mol: 1, regen: 0, heal: 0, beat: 0, dead: 0, hurtA: 0, gore: 0, roll: 0, shake: 0, h: 1.6 }, kit); if (boss.seen) { P.res = Math.max(40, P.res); P.nail = Math.max(140, P.nail); P.syr = Math.max(1, P.syr); P.ban = Math.max(1, P.ban); } gun.last = 'shot'; closeWheel(); gun.q = null; gun.f = 'idle'; gun.w = 'shot'; gun.next = null; gun.sw = gun.cut = 0; exit.fade = 0; arrive(); }
+function reset() { clearWorld(); Object.assign(P, { hp: 100, mag: 8, res: 24, dbl: 2, nail: 80, syr: 1, ban: 1, mol: 1, regen: 0, heal: 0, beat: 0, dead: 0, hurtA: 0, gore: 0, roll: 0, shake: 0, h: 1.6 }, kit); if (boss.seen) { P.res = Math.max(40, P.res); P.nail = Math.max(140, P.nail); P.syr = Math.max(1, P.syr); P.ban = Math.max(1, P.ban); } gun.last = 'shot'; closeWheel(); gun.q = null; gun.f = 'idle'; gun.w = 'shot'; gun.next = null; gun.sw = gun.cut = 0; exit.fade = 0; save(); arrive(); }
 // ───── 개발자 메뉴
 initDev({
   jump(i, x, z, yaw) { if (P.dead) reset(); if (x === undefined || i !== lvI || exit.go) go(i); if (x === undefined) return; P.pos.set(x, floorAt(x, z), z); P.vel.set(0, 0, 0); Object.assign(P, { yaw, pitch: 0, vy: 0, sm: 0 }); flowT = 0; },
   boss() { if (P.dead) reset(); go(1); for (const e of [...enemies]) e.kill(); const [x, y, z, yaw] = LV.boss.again; P.pos.set(x, y, z); Object.assign(P, { yaw, vy: 0, sm: 0, res: Math.max(40, P.res), nail: Math.max(140, P.nail) }); boss.st = 1; boss.t = 0; boss.seen = 1; exit.call = .2; },
-  act(k) { if (k === 'fill') { if (P.dead) reset(); Object.assign(P, { hp: 100, mag: 8, dbl: 2, res: 64, nail: 200, syr: 2, ban: 3, mol: 3 }); } else { for (const e of [...enemies]) if (e.mode !== 'rag') e.kill(); if (boss.e) { boss.st = 3; boss.e = null; } if (k === 'exit' && !exit.on) { if (LV.boss) boss.st = 3; openExit(); waveT = 0; } } },
+  act(k) { if (k === 'new') newGame(); else if (k === 'fill') { if (P.dead) reset(); Object.assign(P, { hp: 100, mag: 8, dbl: 2, res: 64, nail: 200, syr: 2, ban: 3, mol: 3 }); } else { for (const e of [...enemies]) if (e.mode !== 'rag') e.kill(); if (boss.e) { boss.st = 3; boss.e = null; } if (k === 'exit' && !exit.on) { if (LV.boss) boss.st = 3; openExit(); waveT = 0; } } },
   spawn(k) { const f = V(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)); for (let d = 5; d > 1; d -= .5) { const p = P.pos.clone().addScaledVector(f, d), y = floorAt(p.x, p.z); if (y < SOLID && Math.abs(y - P.pos.y) < 1.5 && sees(P.eye, V(p.x, y + 1.2, p.z))) { wavesOnDie(new Demon(k, p.x, p.z, P.yaw + Math.PI)).mode = 'hunt'; return; } } },
   onOpen() { for (const k in key) key[k] = 0; if (locked) document.exitPointerLock(); }, onClose() { startAudio(); started = 1; acc = 0; if (!touch) lock(); }
 });
@@ -236,5 +246,5 @@ let mT = 0; function mood(paused) {
   music({ lv: lvI, heat: h >= 3.5 ? 3 : h >= 1.6 ? 2 : h > 0 ? 1 : 0, boss: boss.st === 1 ? 1 : boss.st === 2 && boss.e?.dying === undefined ? boss.e.open > .4 ? 3 : 2 : 0, dead: P.dead ? 1 : 0, paused: paused ? 1 : 0 });
 }
 function loop(now) { requestAnimationFrame(loop); let dt = Math.min(.1, (now - prev) / 1000 || 0); prev = now; const paused = dev.open || hadLock && !locked && !touch && !P.dead; if (paused || document.hidden) saw(0); stepWheel(); if ((mT -= dt) < 0 || paused) { mT = .15; mood(paused || wh.on); } if (!paused) { if (stop > 0) { stop -= dt; } else { acc += wh.on ? dt * .14 : dt; let n = 0; while (acc >= 1 / 60 && n++ < 4) { sim(1 / 60); acc -= 1 / 60; } if (n > 4) acc = 0; } } draw(dt); }
-initNails(scene); populate(); await loading; window.__g = { cells, bottles, shatter, ignite, throwMol, wh, stepWheel, med, mood, musicState, boss, startBoss, dev, lod: () => lodWorld(P.eye), bones: () => scene.children.filter(o => o.isGroup && o.userData.tris).map(o => [o.visible, o.userData, o.children.length]), go, exit, openExit, LEVELS, lv: () => lvI, flow, dist, floorAt, liquidAt, decal, fly, stuck, pins, pin, P, enemies, gibs, limbs, guts, shoot, sim, draw, key, gun, Demon, trace, swap, stepGun, start: () => { started = 1; }, G, scene, cam, R, reset, box, waves, shots };
+initNails(scene); if (!restore()) populate(); await loading; window.__g = { cells, bottles, shatter, ignite, throwMol, wh, stepWheel, med, mood, musicState, boss, startBoss, dev, lod: () => lodWorld(P.eye), bones: () => scene.children.filter(o => o.isGroup && o.userData.tris).map(o => [o.visible, o.userData, o.children.length]), go, exit, openExit, LEVELS, lv: () => lvI, flow, dist, floorAt, liquidAt, decal, fly, stuck, pins, pin, P, enemies, gibs, limbs, guts, shoot, sim, draw, key, gun, Demon, trace, swap, stepGun, start: () => { started = 1; }, G, scene, cam, R, reset, box, waves, shots };
 if (!new URLSearchParams(location.search).has('test')) requestAnimationFrame(loop); window.ready = 1;

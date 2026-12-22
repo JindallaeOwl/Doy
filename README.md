@@ -50,3 +50,7 @@ python3 -m http.server 8000
 - `js/dev.js` 개발자 메뉴
 - `tools/` 개발용. `node tools/bake.js`는 무기 이미지를 다시 굽고, `node tools/play.js <포트> <출력 폴더> <장면>`은 장면 테스트를 실행합니다(Playwright 필요)
 - `vendor/` Three.js (MIT)
+
+## 이어하기
+
+구역에 들어설 때, 구역을 비웠을 때, 보스가 나타날 때 진행이 브라우저(localStorage)에 저장되고, 새로고침하면 거기서 시작한다. 개발자 메뉴의 "저장 지우고 새 게임"으로 지운다.
