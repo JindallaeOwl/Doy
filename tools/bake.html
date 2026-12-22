@@ -51,12 +51,13 @@ vec2 fist(vec3 q,float w,vec3 el,vec3 th){if(icon>.5)return vec2(1e9,0.);float d
 // 세운 물건을 쥔 손. x: 손바닥 쪽, y: 내 쪽, z: 위. 네 손가락은 뒤로 돌아가고 엄지가 내 쪽에 온다
 vec2 sleeve(vec3 q,float hand,vec3 wr,vec3 el){vec2 res=vec2(hand,2.);vec3 ad=normalize(el-wr);float al=dot(q-wr,ad),arm=cap(q,wr,el,.031,.055);res.x=sm(hand,cap(q,wr,mix(wr,el,.1),.029,.034),.022);
  float cuff=max(cap(q,wr,el,.039,.06),abs(al-.045)-.026)-.004;arm-=.0035*sin(al*170.+ns(q*60.)*2.5)*smoothstep(.06,.1,al);res=mi(res,vec2(cuff,3.));if(al>.05)res=mi(res,vec2(arm,4.));return res;}
+float gOut=0.; // 1이면 손목을 바깥으로 벌려 쥔 물건을 가리지 않는다
 vec2 grip(vec3 q,float w,vec3 el,vec3 t1,vec3 t2){if(icon>.5)return vec2(1e9,0.);q.y=-q.y;el.y=-el.y;float d=1e9,k=smoothstep(.034,.02,w);
  for(int i=0;i<4;i++){float f=float(i)-1.5,z=f*.0238,r=.0122-abs(f-.4)*.0009;
   d=min(d,finger(q,vec3(w+.02,-.024,z),mix(vec3(w*.3,-w-.017,z+.002),vec3(.002,-w-.019,z),k),mix(vec3(-w-.009,-w*.45,z+.002),vec3(-w-.015,-.006,z),k),mix(vec3(-w-.007,w*.42,z-.001),vec3(-w*.45,w+.006,z-.002),k),r));}
- float pm=ell(q-vec3(w+.022,.004,-.002),vec3(.021,.044,.05));pm=sm(pm,cap(q,vec3(w+.016,.04,-.03),t1,.022,.0155),.016);d=sm(d,pm,.012);
+ float pm=ell(q-vec3(w+.022,.004,-.002),vec3(.021,.044,.05));pm=sm(pm,cap(q,mix(vec3(w+.016,.04,-.03),vec3(w+.026,.024,-.012),gOut),t1,.022,.0155),.016);d=sm(d,pm,.012);
  d=sm(d,cap(q,t1,mix(t1,t2,.55)+vec3(0,.004,0),.0145,.0128),.007);d=sm(d,cap(q,mix(t1,t2,.55)+vec3(0,.004,0),t2,.0134,.0112),.004);
- vec3 wr=vec3(w+.036,.066,-.056);d=sm(d,cap(q,vec3(w+.022,.034,-.022),wr,.028,.029),.022);return sleeve(q,d,wr,el);}
+ vec3 wr=mix(vec3(w+.036,.066,-.056),vec3(w+.088,.03,-.012),gOut);d=sm(d,cap(q,mix(vec3(w+.022,.034,-.022),vec3(w+.034,.018,-.006),gOut),wr,.028,.029),.022);return sleeve(q,d,wr,el);}
 // 던지고 난 빈손: 손등이 보이고 손가락이 펴져 있다
 vec2 openHand(vec3 p){vec3 W=vec3(tx,ty,tz),E=vec3(.27,-.66,-.27),a=normalize(vec3(ta,tb,-1.)),n=normalize(vec3(.1,.8,.6)-a*dot(vec3(.1,.8,.6),a)),s=cross(a,n);vec3 h=p-W;h=vec3(dot(h,s),dot(h,n),dot(h,a));vec3 e=E-W;e=vec3(dot(e,s),dot(e,n),dot(e,a));
  float d=ell(h-vec3(0,0,.05),vec3(.043,.02,.055));d=sm(d,cap(h,vec3(0,0,-.012),vec3(0,0,.03),.028,.028),.028);
@@ -93,7 +94,7 @@ vec2 medMap(vec3 p){if(med>2.5)return molMap(p);vec2 r=vec2(1e9,0.);if(armv>.01)
   r=mi(r,vec2(cyl(q,.0178,-.14,.062),15.));r=mi(r,vec2(cyl(q,.0205,-.148,-.134)-.001,5.));r=mi(r,vec2(cyl(q,.0205,.056,.066)-.001,5.));r=mi(r,vec2(bx(q-vec3(0,0,.062),vec3(.034,.011,.0035),.002),5.));
   r=mi(r,vec2(cyl(q,.0055,top-.12,top),0.));r=mi(r,vec2(cyl(q,.018,top,top+.007)-.0015,5.));r=mi(r,vec2(cyl(q,.007,-.166,-.144),6.));r=mi(r,vec2(cap(q,vec3(0,0,-.16),vec3(0,0,-.245+.052*strip),.0036,.002),10.));if(capn>.5)r=mi(r,vec2(cap(q,vec3(0,0,-.162),vec3(0,0,-.242),.0098,.0075),7.));
   if(strip>.5)r=mi(r,vec2(ell(q-vec3(.002,.0,-.194),vec3(.0085,.0085,.006)),14.));
-  r=mi(r,fist(q,.018,el,vec3(.003,.002,top+.019)));
+  if(armv>.01){gOut=1.;el=toolL(vec3(.44,-.6,-.27));}r=mi(r,grip(q,.018,el,vec3(.032,.02,mix(.04,top,.45)),vec3(.004,.004,top+.017)));
  }else{float rr=length(q.xy);float b=cyl(q,.048,-.03,.03)-.002;b=max(b,-cyl(q,.011,-.05,.05));b-=.0011*sin(rr*900.)*step(.025,abs(q.z));r=mi(r,vec2(b,13.));{vec3 fq=vec3(q.x,-q.y,q.z)-vec3(.008,0,0);r=mi(r,fist(fq,.047,vec3(el.x,-el.y,el.z),vec3(.012,-.054,.014)));}
   if(strip>0.){vec3 a,n,s;axes(a,n,s);float L=length(AW()-AE()),z=L*.42+L*.47*max(wrapn,.06)-.012;vec3 A=AE()+a*z+n*.044-s*.0,B=vec3(tx,ty,tz)+vec3(-.03,-.03,.0);vec3 d=B-A;float ln=length(d);d/=ln;vec3 w=normalize(a-d*dot(a,d)),u=cross(d,w),e=p-A;float t=dot(e,d);float bow=.006*sin(3.14*clamp(t/ln,0.,1.));r=mi(r,vec2(max(max(abs(dot(e,w))-.0235-.002*sin(t*300.),abs(dot(e,u)+bow)-.0022),max(-t,t-ln))*.7,13.));}}
  return r;}
