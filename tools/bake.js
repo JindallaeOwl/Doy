@@ -1,8 +1,8 @@
 // node tools/bake.js  → assets/weapon/*.png 다시 굽기
 const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),path=require('path');
 const root=path.join(__dirname,'..'),F={idle:{},fire0:{recoil:.55,flash:1},fire1:{recoil:1,flash:.6},recover:{recoil:.4},
- pump0:{pump:.45,roll:.05,lift:.01},pump1:{pump:1,roll:.1,lift:.018},pump2:{pump:.4,roll:.05,lift:.008},
- load0:{load:.25,roll:.35,lift:.03},load1:{load:.65,roll:.4,lift:.036},load2:{load:.97,roll:.38,lift:.045},
+ load0:{load:.35,yaw:-.36,pit:.22,roll:.95,away:.1,lift:.08},load1:{load:.92,yaw:-.38,pit:.22,roll:1,away:.1,lift:.075},load2:{load:1.25,shells:1,yaw:-.4,pit:.32,roll:1.05,away:.08,lift:.1},load3:{load:.8,shells:1,yaw:-.36,pit:.24,roll:.96,away:.1,lift:.08},
+ pk0:{yaw:-.3,pit:.1,roll:.12,away:.06,lift:.02},pk1:{pump:1,trav:.09,yaw:-.52,pit:.26,roll:.3,away:.12,lift:.03},pk2:{pump:.92,trav:.09,yaw:-.46,pit:.18,roll:.24,away:.12,lift:.01},pk3:{pump:.1,yaw:-.36,pit:.3,roll:.05,away:.1,lift:.06},
  sawi0:{saw:1,roll:.12},sawi1:{saw:1,roll:.13,chain:.45,lift:.003},sawr0:{saw:1,roll:.05,thrust:1,lift:.03},sawr1:{saw:1,roll:.03,thrust:1,lift:.034,chain:.34},sawr2:{saw:1,roll:.07,thrust:1,lift:.028,chain:.67},
  naili:{nail:1},nailf0:{nail:1,recoil:.35,flash:.55},nailf1:{nail:1,recoil:.55,chain:.33},nailf2:{nail:1,recoil:.2,chain:.67},
  didle:{dbl:1,shells:1},dfire0:{dbl:1,shells:1,recoil:.7,flash:1.45},dfire1:{dbl:1,shells:1,recoil:1.6,flash:.9,lift:-.02},drec:{dbl:1,shells:1,recoil:.8,roll:-.05},

@@ -21,8 +21,11 @@ function growl(dst, t, dur, f, vol, bend = .6) { // 성대가 찢어진 듯한 �
   for (const [ff, q] of [[420 + Math.random() * 200, 5], [1050 + Math.random() * 300, 7], [180, 1]]) { const b = ac.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = ff; b.Q.value = q; sh.connect(b).connect(mg); } mg.connect(g).connect(dst); noise(dst, t, dur * .8, 900, 300, vol * .35, 'bandpass', 2); for (const x of [o, o2, am]) { x.start(t); x.stop(t + dur + .05); }
 }
 const S = {
-  shot(d, t) { noise(d, t, .09, 9000, 1500, 1.3); noise(d, t, .5, 2600, 90, 1.25); tone(d, t, .28, 130, 32, 1.4); noise(d, t + .06, 1.1, 700, 60, .32); },
-  pump0(d, t) { noise(d, t, .05, 2600, 1300, .5, 'bandpass', 4); tone(d, t, .04, 420, 170, .22, 'square'); noise(d, t + .03, .09, 1500, 700, .2, 'bandpass', 2); }, pump1(d, t) { noise(d, t, .06, 3300, 1700, .6, 'bandpass', 4); tone(d, t, .05, 300, 120, .3, 'square'); },
+  shot(d, t) { noise(d, t, .09, 9000, 1500, 1.3); noise(d, t, .17, 1900, 420, 1.1, 'bandpass', .8); noise(d, t, .5, 2600, 90, 1.25); tone(d, t, .28, 130, 32, 1.4); noise(d, t + .06, 1.1, 700, 60, .32); },
+// 샷건: 당김(척)은 마른 쇠가 긁히다 턱에 걸리고, 밀기(컥)는 더 낮고 묵직하게 잠긴다
+  pumpA(d, t) { noise(d, t, .02, 6200, 4200, 1, 'bandpass', 2.5); noise(d, t + .004, .05, 1700, 2900, .7, 'bandpass', 2); noise(d, t + .046, .035, 3400, 1500, 1.2, 'bandpass', 2.5); tone(d, t + .046, .05, 520, 190, .55, 'square'); tone(d, t + .046, .09, 170, 80, .7); noise(d, t + .06, .12, 5200, 3000, .14, 'bandpass', 9); },
+  pumpB(d, t) { noise(d, t, .035, 2900, 1700, .65, 'bandpass', 2); noise(d, t + .03, .028, 4600, 1300, 1.6, 'bandpass', 1.8); tone(d, t + .03, .06, 380, 120, .75, 'square'); tone(d, t + .03, .14, 130, 52, 1.2); noise(d, t + .034, .1, 850, 240, .9); noise(d, t + .05, .2, 3900, 2700, .13, 'bandpass', 11); },
+  shslide(d, t) { noise(d, t, .055, 2300, 3700, .5, 'bandpass', 3); noise(d, t + .012, .03, 900, 600, .35, 'bandpass', 2); },
   load(d, t) { noise(d, t, .04, 3800, 2400, .35, 'bandpass', 6); tone(d, t + .045, .05, 260, 140, .3, 'square'); }, dry(d, t) { noise(d, t, .03, 4000, 3000, .3, 'bandpass', 8); }, shell(d, t) { tone(d, t, .07, 2900, 2500, .05, 'triangle'); },
   rip(d, t, v) { for (let i = 0; i < 6; i++) noise(d, t + i * .018 * Math.random() * 2, .06, 900 + Math.random() * 2200, 260, .5, 'bandpass', 2.5); noise(d, t, .2, 700, 120, .5); }, crack(d, t) { for (let i = 0; i < 4; i++) { const q = t + i * .022 * Math.random() * 1.6; noise(d, q, .022, 4200, 1600, .85, 'bandpass', 3); tone(d, q, .025, 900 - i * 120, 260, .3, 'square'); } },
   splat(d, t) { noise(d, t, .11, 1300, 170, .8, 'lowpass', 5, .7); tone(d, t, .08, 190, 60, .45); noise(d, t + .05, .1, 2100, 600, .22, 'bandpass', 5); }, bone(d, t) { tone(d, t, .045, 1250 + Math.random() * 500, 750, .22, 'triangle'); noise(d, t, .02, 3500, 2000, .25, 'bandpass', 4); },
@@ -47,6 +50,7 @@ const S = {
   slamX(d, t) { noise(d, t, .07, 5000, 700, 1.3); noise(d, t, .6, 700, 40, 1.8); tone(d, t, .5, 85, 22, 2); for (let i = 0; i < 5; i++) noise(d, t + .06 + i * .05 + Math.random() * .03, .04, 2200 - i * 250, 700, .4, 'bandpass', 3); }, jetX(d, t) { noise(d, t, 1.3, 300, 1300, .9, 'bandpass', .8); noise(d, t, .25, 3000, 500, .7); tone(d, t, .5, 70, 45, .6); },
   spit(d, t) { noise(d, t, .35, 500, 1800, .7, 'bandpass', 3); tone(d, t, .25, 95, 190, .5, 'sawtooth'); }, eat(d, t) { S.splat(d, t); S.beat(d, t + .05); }, pick(d, t) { S.load(d, t); S.load(d, t + .08); }
 };
+for (let i = 0; i < 8; i++) S['shseat' + i] = (d, t) => { const k = 1 + i * .055, e = i === 7; noise(d, t, .016, 5200 * k, 3600 * k, 1, 'bandpass', 4); tone(d, t, .03, 760 * k, 420 * k, .45, 'square'); noise(d, t + .022, .035, 1900 * k, 900, .9, 'bandpass', 2.5); tone(d, t + .022, e ? .13 : .07, (e ? 150 : 210) * k, 90, e ? 1.1 : .7); }; // 탄창이 찰수록 스프링이 눌려 소리가 높아진다
 export const music = o => mu?.set(o), toggleMusic = () => mu?.toggle(), musicState = () => mu;
 export function sfx(n, p, vol = 1) {
   if (!ac || vol < .03) return; const t = ac.currentTime; if (last[n] && t - last[n] < (n === 'splat' || n === 'bone' ? .035 : .015)) return; last[n] = t; const g = ac.createGain(); let v = vol, pan = 0;
