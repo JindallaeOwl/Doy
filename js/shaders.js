@@ -18,7 +18,7 @@ void main(){vec3 p=position;if(aUV.z==12.||aUV.z==14.){p.y+=.022*sin(uTime*1.3+p
 vL=aBake+aFl*uFlick;vP=p;vN=normal;vUV=aUV;vec4 c=projectionMatrix*viewMatrix*vec4(p,1);gl_Position=snap(c,1.);}`,
   fragmentShader: `precision highp float;precision highp sampler2DArray;uniform sampler2DArray uWorld;uniform float uTime,uFlick,uSoft;uniform vec3 uPit,uAvg[${G.uWorld.value.userData.avg.length}];in vec3 vL,vP,vN,vUV;out vec4 o;${LIGHT}
 void main(){vec3 u=vUV;float k=floor(uTime*9.)/9.;bool acid=abs(u.z-14.)<.1,liq=acid||abs(u.z-12.)<.1;if(liq){u.xy+=vec2(sin(k*.7+vP.z*1.3),cos(k*.6+vP.x*1.1))*.022+vec2(0.,k*.012);}
-vec3 t=texture(uWorld,u).rgb;float far=smoothstep(3.,14.,distance(vP,cameraPosition));if(abs(u.z-13.)>.1){vec3 av=uAvg[int(u.z+.5)];t=mix(t,av,.55*far);if(uSoft>.5&&!liq){t=mix(t,vec3(dot(t,vec3(.35,.45,.2))),.22+.16*far)*(.92-.22*far);}} // 멀수록 무늬를 평균색으로 눌러 적의 윤곽이 묻히지 않게 한다
+vec3 t=texture(uWorld,u,-.75).rgb;float far=smoothstep(3.,14.,distance(vP,cameraPosition));if(abs(u.z-13.)>.1){vec3 av=uAvg[int(u.z+.5)];t=mix(t,av,.45*far);if(uSoft>.5&&!liq){t=mix(t,vec3(dot(t,vec3(.35,.45,.2))),.22+.16*far)*(.92-.22*far);}} // 멀수록 무늬를 평균색으로 눌러 적의 윤곽이 묻히지 않게 한다
 vec3 l=vL+dyn(vP,normalize(vN));if(liq){vec3 v=normalize(cameraPosition-vP);l*=.8+1.1*pow(1.-max(v.y,0.),3.);}if(acid)l=max(l,vec3(.5,.55,.4))*(.92+.08*sin(k*2.+vP.x+vP.z));if(abs(u.z-13.)<.1&&t.r>t.b*2.2&&t.r>.3)l=vec3(.95)*(.8+.2*uFlick);if(vP.y<uPit.y-.08&&all(greaterThan(vP.xz,uPit.xz-.09))&&all(lessThan(vP.xz,uPit.xz+3.09)))t*=exp((vP.y-uPit.y)*.95);o=vec4(fog(t*band(l)*1.45,distance(vP,cameraPosition)),1);}`
 });
 const CLAYV = `${SNAP}${HASH}in vec4 aCol;in float aMat;
@@ -46,7 +46,7 @@ mat4 mm=modelMatrix;
 mm=mm*instanceMatrix;vIA=aIA+aIF*uFlick;vIK=aIK;
 #endif
 vec4 w=mm*vec4(p,1);vO=position;vC=aCol.rgb;vAO=aCol.a;vM=aMat;vW=w.xyz;vN=mat3(mm)*normal;gl_Position=snap(projectionMatrix*viewMatrix*w,uGrid);}`;
-const CLAYF = `precision highp float;precision highp sampler2DArray;uniform sampler2DArray uClay;
+const CLAYF = `precision highp float;precision highp sampler2DArray;uniform sampler2DArray uClay;uniform vec2 uRes;
 #ifdef BATCH
 uniform highp sampler2D uData;flat in int vId;flat in vec3 bAmb,bKey;flat in vec4 bPar;flat in float bSeed;
 #define uAmb bAmb
@@ -78,8 +78,8 @@ if(rim<0.)discard;
 vec3 n=normalize(vN);if(!gl_FrontFacing)n=-n;
 vec3 fn=abs(normalize(cross(dFdx(vO),dFdy(vO))));vec2 uv=fn.x>fn.y&&fn.x>fn.z?vO.zy:fn.y>fn.z?vO.xz:vO.xy;
 float m=vM;vec3 tint=vC;if(!gl_FrontFacing||rim<.026){m=3.;tint=vec3(rim<.012&&gl_FrontFacing?1.25:.7);}
-vec3 t=texture(uClay,vec3(uv*uDens/64.,m)).rgb*tint;
-if(m!=4.){float b=h3(floor(vO*uDens*.34)+3.)*.55+h3(floor(vO*uDens)+9.)*.45;if(b<uBlood)t=mix(t,vec3(.34,.03,.025),.8);}
+float lod=max(0.,log2(uDens*distance(vW,cameraPosition)*1.5/uRes.y)),dq=uDens/exp2(floor(lod+.5));vec3 t=textureLod(uClay,vec3(uv*uDens/64.,m),lod).rgb*tint;
+if(m!=4.){float b=h3(floor(vO*dq*.34)+3.)*.55+h3(floor(vO*dq)+9.)*.45;if(b<uBlood)t=mix(t,vec3(.34,.03,.025),.8);}
 if(m==4.){o=vec4(vC*(.85+.3*h3(vec3(uSeed))),1);return;}
 float em=0.;if(uBurn>0.){float b=h3(floor(vO*uDens*.3)+5.)*.6+h3(floor(vO*uDens)+2.)*.4,k=uBurn-b;if(k>0.){t=mix(t,vec3(.045,.036,.032),.92);em=smoothstep(.09,.0,k)*step(.55,h3(floor(vO*uDens)+floor(uSeed)));}}
 float hl=dot(n,normalize(uKey+vec3(0,.35,0)))*.5+.5;vec3 l=(uAmb*1.15+.07)*(.3+1.0*hl*hl)+dyn(vW,n);
@@ -145,6 +145,6 @@ float bay(ivec2 p){int x=p.x&3,y=p.y&3;int m[16]=int[16](0,8,2,10,12,4,14,6,3,11
 void main(){vec2 px=floor(vU*uRes);vec3 c=texture(uSrc,vU).rgb;vec2 d=vU-.5;
 c=pow(max(c,0.),vec3(.8));float mx=max(c.r,max(c.g,c.b));if(mx>.62)c*=(.62+.36*(1.-exp(-(mx-.62)/.36)))/mx;c*=1.-dot(d,d)*.75;
 float g=dot(c,vec3(.4,.5,.1));c=mix(c,vec3(g*1.25+.12,g*.16,g*.12),clamp(uHurt*(.35+dot(d,d)*2.2),0.,.9));c=mix(c,vec3(g*.9+.06,g*.06,g*.05),uDead);
-float n=h3(vec3(px,uFrame))-.5;ivec2 bp=ivec2(px)+ivec2(int(uFrame)&1,(int(uFrame)>>1)&1);
-c+=bay(bp)*.085+n*(.03+.05*g);c=mix(c,c*1.55+vec3(.1,.085,.03),uHeal);c*=1.-uFade;o=vec4(texture(uLut,clamp(c,0.,1.)*(31./32.)+.5/32.).rgb,1);}`
+float n=h3(vec3(px,3.))-.5; // 점무늬는 제자리에 둔다. 매번 옮기면 가만히 있어도 온 화면이 자글거려 눈이 아프다
+c+=bay(ivec2(px))*.085+n*(.012+.02*g);c=mix(c,c*1.55+vec3(.1,.085,.03),uHeal);c*=1.-uFade;o=vec4(texture(uLut,clamp(c,0.,1.)*(31./32.)+.5/32.).rgb,1);}`
 });
