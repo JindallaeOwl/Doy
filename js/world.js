@@ -58,7 +58,7 @@ export function light(p, amb, key) {
 // 구역 불러오기. 한 번 구운 구역은 보관했다가 그대로 되살린다
 let LIQ = W.blood; const cache = new Map(); let cur = null, ex = null;
 export function loadLevel(scene, lv) {
-  if (cur) cur.mesh.visible = cur.lid.visible = cur.bones.visible = false; caustic = lv.acid ? 1 : 0; soft = lv.soft ? 1 : 0; LIQ = lv.acid ? W.acid : W.blood; LIGHTS.length = 0; LIGHTS.push(...lv.lights); AMB = lv.amb; ex = lv.exit; worldMat.uniforms.uPit.value.set(ex.x, ex.y, ex.z); cur = cache.get(lv);
+  if (cur) cur.mesh.visible = cur.lid.visible = cur.bones.visible = false; caustic = lv.acid ? 1 : 0; soft = lv.soft ? 1 : 0; worldMat.uniforms.uSoft.value = soft; LIQ = lv.acid ? W.acid : W.blood; LIGHTS.length = 0; LIGHTS.push(...lv.lights); AMB = lv.amb; ex = lv.exit; worldMat.uniforms.uPit.value.set(ex.x, ex.y, ex.z); cur = cache.get(lv);
   if (cur) { F.set(cur.F); C.set(cur.C); LQ.set(cur.LQ); VL.set(cur.VL); cur.mesh.visible = cur.lid.visible = cur.bones.visible = true; setLid(0); return; }
   F.fill(SOLID); C.fill(SOLID); LQ.fill(-99); VL.fill(0); for (let i = 0; i < N * N; i++) TX[i] = [0, 3, 5];
   const pool = (x0, z0, x1, z1, f, l, c, w, ce) => { for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) { const i = id(x, z), o = TX[i]; carve(x, z, x + 1, z + 1, f, c ?? C[i], w ?? o[0], lv.bed ?? W.flag, ce ?? o[2]); LQ[i] = l; } };

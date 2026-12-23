@@ -15,7 +15,7 @@ function put(o) {
   const s = setOf(o.geometry), e = o.matrixWorld.elements; sp.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld); sp.radius += .06; if (!fr.intersectsSphere(sp)) return;
   if (n >= H) alloc(H * 2); if (s.n >= s.cap) grow(s, s.cap * 2); let i = n * W * 4; const d = data, a = u.uAmb.value, k = u.uKey.value, h = u.uHole.value, c = u.uNH.value;
   for (let r = 0; r < 3; r++) for (let q = 0; q < 4; q++) d[i++] = e[q * 4 + r];
-  d[i++] = a.x; d[i++] = a.y; d[i++] = a.z; d[i++] = u.uSeed.value; d[i++] = k.x; d[i++] = k.y; d[i++] = k.z; d[i++] = u.uWob.value; d[i++] = u.uGrid.value; d[i++] = u.uDens.value; d[i++] = u.uBlood.value; d[i++] = u.uBurn.value; d[i] = c; i += 4;
+  d[i++] = a.x; d[i++] = a.y; d[i++] = a.z; d[i++] = u.uSeed.value; d[i++] = k.x; d[i++] = k.y; d[i++] = k.z; d[i++] = u.uWob.value; d[i++] = u.uGrid.value; d[i++] = u.uDens.value; d[i++] = u.uBlood.value; d[i++] = u.uBurn.value; d[i] = c; d[i + 1] = u.uLive.value; i += 4;
   for (let q = 0; q < c; q++) { const v = h[q]; d[i++] = v.x; d[i++] = v.y; d[i++] = v.z; d[i++] = v.w; }
   s.id.array[s.n++] = n++;
 }

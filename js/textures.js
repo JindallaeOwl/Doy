@@ -32,7 +32,7 @@ function make(n, f, k = 1.5) {
 }
 function arr(n, fs) {
   const d = new Uint8Array(n * n * 4 * fs.length); fs.forEach((f, i) => d.set(make(n, ...f), n * n * 4 * i));
-  const t = new T.DataArrayTexture(d, n, n, fs.length); t.wrapS = t.wrapT = T.RepeatWrapping; t.minFilter = t.magFilter = T.NearestFilter; t.needsUpdate = true; return t;
+  const t = new T.DataArrayTexture(d, n, n, fs.length); t.wrapS = t.wrapT = T.RepeatWrapping; t.userData = { avg: fs.map((_, l) => { const s = [0, 0, 0], o = l * n * n * 4; for (let i = 0; i < n * n; i++) for (let c = 0; c < 3; c++) s[c] += d[o + i * 4 + c]; return new T.Vector3(...s).divideScalar(n * n * 255); }) }; t.minFilter = t.magFilter = T.NearestFilter; t.needsUpdate = true; return t;
 }
 const stain = (o, u, v, s, a = .57) => { const b = fbm(u, v, 4, 3, s, 4); if (b > a) { o.r = 'red'; o.v = o.v * .55 + .06 + (b - a) * .8; } return o; };
 let BP = null; // 뼈를 아무 각도로나 겹겹이 찍어 쌓는다. 가장자리는 이어 붙는다

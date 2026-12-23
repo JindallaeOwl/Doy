@@ -30,7 +30,7 @@ export function initWorm(s) {
   const u = o.mo = new Clay().body([ell([0, -.02, 0], [.4, .16, .38], .08, M0.muscle, [.8, .46, .42]), ell([.2, .0, .12], [.17, .14, .15], .06, M0.muscle, [.7, .4, .38]), ell([-.19, .0, -.13], [.19, .15, .14], .06, M0.muscle, [.85, .5, .46]), ell([-.1, .02, .2], [.13, .13, .12], .05, M0.gore, [.8, .45, .45])], .058, .014);
   KIT = {}; for (const n in o) { const geo = o[n].geo(), b = geo.boundingSphere; KIT[n] = { geo, S: o[n].S, c: b.center.clone(), r: b.radius / 1.2 }; } void u;
 }
-const mesh = (o, k) => { const m = clayMat({ wob: .011, grid: 1.7, dens: 62, blood: .04 }), u = m.uniforms; u.uAmb = o.amb; u.uKey = o.key; u.uSeed = o.seed; u.uBurn = o.char; const e = new T.Mesh(KIT[k].geo, m); e.matrixAutoUpdate = false; e.userData.k = k; return e; };
+const mesh = (o, k) => { const m = clayMat({ wob: .011, grid: 1.7, dens: 62, blood: .04 }), u = m.uniforms; u.uAmb = o.amb; u.uKey = o.key; u.uSeed = o.seed; u.uBurn = o.char; u.uLive = o.live; const e = new T.Mesh(KIT[k].geo, m); e.matrixAutoUpdate = false; e.userData.k = k; return e; };
 function frame(m, a, dir, hx, r, l, spin) { Y.copy(dir).normalize(); Z.crossVectors(hx, Y); if (Z.lengthSq() < 1e-4) Z.set(0, 0, 1); Z.normalize(); X.crossVectors(Y, Z); m.makeBasis(X.multiplyScalar(r), Y.multiplyScalar(l), Z.multiplyScalar(r)).setPosition(a); if (spin) m.multiply(M.makeRotationY(spin)); }
 const toward = (p, a) => { t3.subVectors(p, a).normalize(); p.copy(a).addScaledVector(t3, SL); }; // a에서 한 마디 거리로 당긴다
 const girth = i => 1.62 - i * .075; // 뿌리로 갈수록 굵다
@@ -42,7 +42,7 @@ function lay(Q, pts, i0, n, hx, F, jaw, pulse) { // 관절 → 마디 행렬
 export class Worm {
   constructor(x, z, yaw = 0) {
     this.k = 'F'; this.D = { r: -.3, float: 1 }; this.pos = V(x, floorAt(x, z), z); this.yaw = yaw; this.hp = 165; this.mode = 'sleep'; this.st = 'under'; this.under = 1; this.sink = 1; this.t = rnd(0, 9); this.at = 0; this.cool = .4; this.n = NS; this.nd = 1; this.jaw = 0; this.tick = 1; this.act = null; this.stun = 0; this.h = Array.from({ length: NS }, () => 42); this.hh = 58; this.fl = V(); this.flv = V(); this.vel = V();
-    this.root = new T.Group(); scene.add(this.root); this.amb = { value: V(.3, .3, .3) }; this.key = { value: V(0, 1, 0) }; this.seed = { value: 1 }; this.char = { value: 0 }; this.parts = {}; for (let i = 0; i < NS; i++) this.add('s' + i, 's' + i % 2); this.add('hd', 'hd'); for (let k = 0; k < NF; k++) this.add('j' + k, 'pt'); this.mo = mesh(this, 'mo'); this.root.add(this.mo); this.mh = 0;
+    this.root = new T.Group(); scene.add(this.root); this.amb = { value: V(.3, .3, .3) }; this.key = { value: V(0, 1, 0) }; this.seed = { value: 1 }; this.char = { value: 0 }; this.live = { value: 1 }; this.parts = {}; for (let i = 0; i < NS; i++) this.add('s' + i, 's' + i % 2); this.add('hd', 'hd'); for (let k = 0; k < NF; k++) this.add('j' + k, 'pt'); this.mo = mesh(this, 'mo'); this.root.add(this.mo); this.mh = 0;
     this.R = Array.from({ length: NS + 1 }, (_, i) => V(x, this.pos.y + i * SL - 3, z)); this.J = this.R.map(p => p.clone()); this.head = this.pos.clone(); this.F = V(0, 1, 0); this.ident(); this.show(); this.apply(); enemies.push(this);
   }
   add(n, k) { const e = mesh(this, k); this.root.add(e); this.parts[n] = e; }
@@ -98,7 +98,7 @@ export class Worm {
   }
   scald(d) { if (this.mode === 'rag' || this.under) return; this.hp -= d * 1.5; this.panic = .4; if (this.t - (this.pt || -9) > .7) { this.pt = this.t; sfx('painF', this.R[this.n]); } if (this.hp <= 0) this.die(V(rnd(1), 0, rnd(1)).normalize()); }
   die(d) { // 구멍에 뿌리가 걸린 채 쓰러져 한동안 꿈틀댄다
-    if (this.mode === 'rag') return; if (this.under) { this.under = 0; this.show(); } this.mode = 'rag'; this.act = null; this.deadAt = G.uTime.value; this.sink = 0; this.mh = 1; sfx('dieF', this.R[this.n], 1.2); this.J.forEach((p, i) => { if (i <= this.n) this.R[i].copy(p); }); const pts = this.R.slice(0, this.n + 1), b = this.b = new Body(pts, pts.map((_, i) => .11 * girth(i)), { fric: .6, drag: .99, onHit: (p, n, s) => { if (s > 2.5) { sfx('splat', p, .8); decal(p.clone().addScaledVector(n, -.05), n, rnd(.15, .3)); } } });
+    if (this.mode === 'rag') return; if (this.under) { this.under = 0; this.show(); } this.mode = 'rag'; this.live.value = 0; this.act = null; this.deadAt = G.uTime.value; this.sink = 0; this.mh = 1; sfx('dieF', this.R[this.n], 1.2); this.J.forEach((p, i) => { if (i <= this.n) this.R[i].copy(p); }); const pts = this.R.slice(0, this.n + 1), b = this.b = new Body(pts, pts.map((_, i) => .11 * girth(i)), { fric: .6, drag: .99, onHit: (p, n, s) => { if (s > 2.5) { sfx('splat', p, .8); decal(p.clone().addScaledVector(n, -.05), n, rnd(.15, .3)); } } });
     b.w[0] = 0; b.pinned = 1; b.link(0, 1, .46, 2); for (let i = 2; i < pts.length; i++) b.link(i - 1, i); for (let i = 3; i < pts.length; i++) b.link(i - 2, i, SL * 1.45, 1); this.R = b.p; // 뿌리는 땅속이라 느슨하게 묶는다 for (let i = 1; i < pts.length; i++) b.push(i, t1.copy(d).multiplyScalar(1 + i * .35).setY(.6)); spray(this.R[this.n], UP, 40, 4, 1, .028); this.hx = this.side.clone(); this.onDie?.(this);
   }
   // ───── 행동
@@ -133,7 +133,7 @@ export class Worm {
 class WormBit {
   constructor(e, ms, pts, i0, v) {
     this.ms = ms; this.i0 = i0; this.n = pts.length - 1; this.g = new T.Group(); scene.add(this.g); this.amb = { value: V(.3, .3, .3) }; this.key = { value: V(0, 1, 0) }; this.seed = { value: 1 }; this.t = 0; this.tick = 0; this.jaw = 1; this.hp = 5; this.ph = rnd(3); this.F = V(0, 1, 0); this.hx = e.side.clone();
-    for (const k in ms) { const u = ms[k].material.uniforms; u.uAmb = this.amb; u.uKey = this.key; u.uSeed = this.seed; u.uBurn = { value: e.char.value }; this.g.add(ms[k]); } if (!this.n) { pts.push(pts[0].clone().addScaledVector(e.F, SL)); }
+    for (const k in ms) { const u = ms[k].material.uniforms; u.uAmb = this.amb; u.uKey = this.key; u.uSeed = this.seed; u.uLive = { value: 0 }; u.uBurn = { value: e.char.value }; this.g.add(ms[k]); } if (!this.n) { pts.push(pts[0].clone().addScaledVector(e.F, SL)); }
     const b = this.b = new Body(pts, pts.map((_, i) => .11 * girth(i0 + i)), { fric: .5, onHit: (p, n, s) => { if (s > 1.5) decal(p.clone().addScaledVector(n, -.05), n, rnd(.08, .2), n.y ? 0 : 1); if (s > 2.5) sfx('splat', p, .7); } }); for (let i = 1; i < pts.length; i++) b.link(i - 1, i); for (let i = 2; i < pts.length; i++) b.link(i - 2, i, SL * 1.4, 1); pts.forEach((_, i) => b.push(i, V(v.x * rnd(.6, 1) + rnd(.8), v.y * rnd(.6, 1), v.z * rnd(.6, 1) + rnd(.8))));
     vessel((p, q) => { if (this.dead) return false; q.subVectors(b.p[0], b.p[1]).normalize(); p.copy(b.p[0]).addScaledVector(q, .06); }, 1, 5); this.apply(); if (limbs.length > 16) limbs.shift().kill();
   }

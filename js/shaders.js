@@ -12,13 +12,14 @@ vec3 fog(vec3 c,float d){return mix(c,vec3(.018,.01,.009),1.-exp(-d*d*.0011-d*.0
 const HASH = `float h3(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}`;
 const SNAP = `uniform vec2 uRes;vec4 snap(vec4 c,float g){vec2 r=uRes*.5/g;c.xy=floor(c.xy/c.w*r+.5)/r*c.w;return c;}`;
 export const worldMat = new T.ShaderMaterial({
-  uniforms: { ...G, uPit: { value: new T.Vector3() } }, glslVersion: T.GLSL3, vertexShader: `${SNAP}${HASH}
+  uniforms: { ...G, uPit: { value: new T.Vector3() }, uAvg: { value: G.uWorld.value.userData.avg }, uSoft: { value: 0 } }, glslVersion: T.GLSL3, vertexShader: `${SNAP}${HASH}
 in vec3 aBake,aFl;in vec3 aUV;uniform float uFlick,uTime;out vec3 vL,vP,vN,vUV;flat out float vA;
 void main(){vec3 p=position;if(aUV.z==12.||aUV.z==14.){p.y+=.022*sin(uTime*1.3+p.x*1.7+p.z*.9)+.016*sin(uTime*2.1-p.z*2.3);}if(aUV.z==4.||aUV.z==7.||aUV.z>14.5){float s=sin(uTime*1.7+p.x*1.3+p.z*1.1+p.y*2.);p+=.035*s;}
 vL=aBake+aFl*uFlick;vP=p;vN=normal;vUV=aUV;vec4 c=projectionMatrix*viewMatrix*vec4(p,1);gl_Position=snap(c,1.);}`,
-  fragmentShader: `precision highp float;precision highp sampler2DArray;uniform sampler2DArray uWorld;uniform float uTime,uFlick;uniform vec3 uPit;in vec3 vL,vP,vN,vUV;out vec4 o;${LIGHT}
+  fragmentShader: `precision highp float;precision highp sampler2DArray;uniform sampler2DArray uWorld;uniform float uTime,uFlick,uSoft;uniform vec3 uPit,uAvg[${G.uWorld.value.userData.avg.length}];in vec3 vL,vP,vN,vUV;out vec4 o;${LIGHT}
 void main(){vec3 u=vUV;float k=floor(uTime*9.)/9.;bool acid=abs(u.z-14.)<.1,liq=acid||abs(u.z-12.)<.1;if(liq){u.xy+=vec2(sin(k*.7+vP.z*1.3),cos(k*.6+vP.x*1.1))*.022+vec2(0.,k*.012);}
-vec3 t=texture(uWorld,u).rgb;vec3 l=vL+dyn(vP,normalize(vN));if(liq){vec3 v=normalize(cameraPosition-vP);l*=.8+1.1*pow(1.-max(v.y,0.),3.);}if(acid)l=max(l,vec3(.5,.55,.4))*(.92+.08*sin(k*2.+vP.x+vP.z));if(abs(u.z-13.)<.1&&t.r>t.b*2.2&&t.r>.3)l=vec3(.95)*(.8+.2*uFlick);if(vP.y<uPit.y-.08&&all(greaterThan(vP.xz,uPit.xz-.09))&&all(lessThan(vP.xz,uPit.xz+3.09)))t*=exp((vP.y-uPit.y)*.95);o=vec4(fog(t*band(l)*1.45,distance(vP,cameraPosition)),1);}`
+vec3 t=texture(uWorld,u).rgb;float far=smoothstep(3.,14.,distance(vP,cameraPosition));if(abs(u.z-13.)>.1){vec3 av=uAvg[int(u.z+.5)];t=mix(t,av,.55*far);if(uSoft>.5&&!liq){t=mix(t,vec3(dot(t,vec3(.35,.45,.2))),.22+.16*far)*(.92-.22*far);}} // 멀수록 무늬를 평균색으로 눌러 적의 윤곽이 묻히지 않게 한다
+vec3 l=vL+dyn(vP,normalize(vN));if(liq){vec3 v=normalize(cameraPosition-vP);l*=.8+1.1*pow(1.-max(v.y,0.),3.);}if(acid)l=max(l,vec3(.5,.55,.4))*(.92+.08*sin(k*2.+vP.x+vP.z));if(abs(u.z-13.)<.1&&t.r>t.b*2.2&&t.r>.3)l=vec3(.95)*(.8+.2*uFlick);if(vP.y<uPit.y-.08&&all(greaterThan(vP.xz,uPit.xz-.09))&&all(lessThan(vP.xz,uPit.xz+3.09)))t*=exp((vP.y-uPit.y)*.95);o=vec4(fog(t*band(l)*1.45,distance(vP,cameraPosition)),1);}`
 });
 const CLAYV = `${SNAP}${HASH}in vec4 aCol;in float aMat;
 #ifdef BATCH
@@ -59,7 +60,7 @@ uniform highp sampler2D uData;flat in int vId;flat in vec3 bAmb,bKey;flat in vec
 #ifndef BONES
 uniform vec3 uAmb,uKey;
 #endif
-uniform vec4 uHole[10];uniform int uNH;uniform float uBlood,uSeed,uDens,uBurn;
+uniform vec4 uHole[10];uniform int uNH;uniform float uBlood,uSeed,uDens,uBurn,uLive;
 #define HOLE(i) uHole[i]
 #endif
 in vec3 vO,vC,vW,vN;flat in float vM;in float vAO;out vec4 o;${LIGHT}${HASH}
@@ -70,7 +71,7 @@ in vec3 vIA,vIK;
 #endif
 void main(){vec3 s=(floor(vO*uDens)+.5)/uDens;float rim=9.;
 #ifdef BATCH
-int uNH=int(texelFetch(uData,ivec2(6,vId),0).x+.5);
+vec4 d6=texelFetch(uData,ivec2(6,vId),0);int uNH=int(d6.x+.5);float uLive=d6.y;
 #endif
 for(int i=0;i<uNH;i++){vec4 hq=HOLE(i);float d=distance(s,hq.xyz)+(h3(floor(vO*uDens))-.5)*.022-hq.w;rim=min(rim,d);}
 if(rim<0.)discard;
@@ -83,11 +84,15 @@ if(m==4.){o=vec4(vC*(.85+.3*h3(vec3(uSeed))),1);return;}
 float em=0.;if(uBurn>0.){float b=h3(floor(vO*uDens*.3)+5.)*.6+h3(floor(vO*uDens)+2.)*.4,k=uBurn-b;if(k>0.){t=mix(t,vec3(.045,.036,.032),.92);em=smoothstep(.09,.0,k)*step(.55,h3(floor(vO*uDens)+floor(uSeed)));}}
 float hl=dot(n,normalize(uKey+vec3(0,.35,0)))*.5+.5;vec3 l=(uAmb*1.15+.07)*(.3+1.0*hl*hl)+dyn(vW,n);
 vec3 v=normalize(cameraPosition-vW);float wet=(m==3.||m==5.)?pow(max(0.,dot(reflect(-v,n),normalize(uKey+vec3(0,.6,0)))),7.)*.7:0.;
-o=vec4(fog((t*1.85+wet)*band(l)*mix(.22,1.,vAO)+em*vec3(1.1,.34,.06),distance(vW,cameraPosition)),1);}`;
+float D=distance(vW,cameraPosition);vec3 c=(t*1.85+wet)*band(l)*mix(.22,1.,vAO)+em*vec3(1.1,.34,.06);
+if(uLive>0.){ // 살아 있는 적: 멀수록 창백해지고 가장자리에 빛이 돌며, 안개에 덜 묻힌다
+float far=smoothstep(3.,14.,D);c=mix(c,vec3(dot(c,vec3(.4,.45,.15)))*vec3(1.12,1.08,.92),uLive*.3*far)*(1.+uLive*.4*far);
+float e=1.-abs(dot(n,v));c+=uLive*step(.5,e)*e*(.07+.27*far)*vec3(.82,.86,.68);D*=1.-.55*uLive;}
+o=vec4(fog(c,D),1);}`;
 export function clayMat(o = {}) {
   return new T.ShaderMaterial({
     glslVersion: T.GLSL3, side: T.DoubleSide, vertexShader: CLAYV, fragmentShader: CLAYF,
-    uniforms: { ...G, uAmb: { value: new T.Vector3(.4, .35, .3) }, uKey: { value: new T.Vector3(0, 1, 0) }, uSeed: { value: 1 }, uWob: { value: o.wob ?? .004 }, uGrid: { value: o.grid ?? 1.6 }, uDens: { value: o.dens ?? 56 }, uBlood: { value: o.blood ?? 0 }, uBurn: { value: 0 }, uNH: { value: 0 }, uHole: { value: Array.from({ length: 10 }, () => new T.Vector4()) } }
+    uniforms: { ...G, uAmb: { value: new T.Vector3(.4, .35, .3) }, uKey: { value: new T.Vector3(0, 1, 0) }, uSeed: { value: 1 }, uWob: { value: o.wob ?? .004 }, uGrid: { value: o.grid ?? 1.6 }, uDens: { value: o.dens ?? 56 }, uBlood: { value: o.blood ?? 0 }, uBurn: { value: 0 }, uLive: { value: 0 }, uNH: { value: 0 }, uHole: { value: Array.from({ length: 10 }, () => new T.Vector4()) } }
   });
 }
 export const boneMat = clayMat({ wob: 0, blood: .07 }); boneMat.defines = { BONES: 1 };
