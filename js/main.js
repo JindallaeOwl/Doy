@@ -222,7 +222,8 @@ function stepCk() {
   const r = v => Math.round(v * 100) / 100, at = g => [r(g.b.p[0].x), r(g.b.p[0].z)]; kit = { mag: 8, dbl: 2, res: Math.max(20, P.res), nail: Math.max(60, P.nail), syr: P.syr, ban: P.ban, mol: P.mol };
   ck = { at: [r(x), r(z), r(P.yaw)], seen: [...seen], foes: enemies.filter(e => e.mode !== 'rag' && !e.boss && !(e.doom < 9)).map(e => [e.k, ...(e.lair || [e.pos.x, e.pos.z, e.yaw]).map(r)]), boxes: gibs.filter(g => g.ammo).map(g => [...at(g), g.ammo]), meds: gibs.filter(g => g.med).map(g => [g.med, ...at(g)]) }; save(); P.ck = 1; sfx('ckpt');
 }
-function readCk(c) { // 저장된 값이 망가졌으면 구역 처음부터 시작한다
+function readCk(c) { // 저장된 값이 망가졌거나 중간 저장이 없는 구역이면 처음부터 시작한다
+  if (!LV.cp.length) return null;
   try { const n = (...a) => a.every(Number.isFinite), on = (x, z) => n(x, z) && x > 0 && z > 0 && x < WN && z < WN && floorAt(x, z) < SOLID; if (!on(c.at[0], c.at[1]) || !n(c.at[2])) return null;
     return { at: c.at.slice(0, 3), seen: c.seen.filter(i => LV.cp[i]), foes: c.foes.filter(f => /^[A-F]$/.test(f[0]) && on(f[1], f[2]) && n(f[3])).slice(0, 60), boxes: c.boxes.filter(b => on(b[0], b[1]) && n(b[2])).slice(0, 60), meds: c.meds.filter(m => /^(syr|ban|mol)$/.test(m[0]) && on(m[1], m[2])).slice(0, 60) }; } catch { return null; }
 }

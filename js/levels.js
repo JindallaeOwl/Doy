@@ -7,7 +7,7 @@ const near = (P, x, z) => { let b = [99, 0]; for (let i = 0; i < P.length - 1; i
 const rings = (P, gap, w, h, k, a = 0, b = 0) => { const R = []; let s = gap * .5, tot = 0; for (let i = 0; i < P.length - 1; i++) tot += Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]); let at = 0; for (let i = 0; i < P.length - 1; i++) { const dx = P[i + 1][0] - P[i][0], dz = P[i + 1][1] - P[i][1], l = Math.hypot(dx, dz); for (; s < l; s += gap) if (at + s > a && at + s < tot - b) R.push([P[i][0] + dx * s / l, P[i][1] + dz * s / l, Math.atan2(dx, dz), w, h, k]); s -= l; at += l; } return R; };
 export const LEVELS = [
   { // ───── 도살장: 시작 방 → 복도 → 갈고리 홀 → 계단/발코니 → 통로 → 살점 방
-    cp: [[2, 20.5, 15, 41], [40.5, 20, 62, 44]], amb: [.17, .13, .12], start: [9, 0, 3.4, PI], exit: { x: 48, z: 30, y: -.6 }, lid: W.fleshFloor,
+    cp: [], amb: [.17, .13, .12], start: [9, 0, 3.4, PI], exit: { x: 48, z: 30, y: -.6 }, lid: W.fleshFloor,
     carve({ carve, id, F, C }) {
       carve(5, 2, 13, 9, 0, 3.2, W.tile, W.floor); carve(8, 9, 10, 20, 0, 2.7, W.plate, W.grate);
       carve(6, 13, 8, 16, 0, 2.4, W.concrete, W.floor);
