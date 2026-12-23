@@ -1,7 +1,8 @@
 import * as T from 'three';
 import { worldTex, clayTex, lutTex } from './textures.js';
 export const G = { // 모든 재질이 공유하는 유니폼
-  uRes: { value: new T.Vector2(480, 270) }, uTime: { value: 0 }, uFlick: { value: 1 },
+  uRes: { value: new T.Vector2(720, 405) }, uBase: { value: new T.Vector2(480, 270) }, // uRes는 3D 화면, uBase는 총과 숫자의 도트 크기
+  uTime: { value: 0 }, uFlick: { value: 1 },
   uLP: { value: [0, 1, 2, 3, 4, 5].map(() => new T.Vector4(0, -99, 0, 1)) }, uLC: { value: [0, 1, 2, 3, 4, 5].map(() => new T.Vector3()) },
   uWorld: { value: worldTex() }, uClay: { value: clayTex() }
 };
@@ -10,7 +11,7 @@ vec3 dyn(vec3 p,vec3 n){vec3 c=vec3(0);for(int i=0;i<6;i++){if(uLC[i].x<=0.)cont
 vec3 band(vec3 c){float m=max(c.r,max(c.g,c.b))+1e-4;return c*(floor(m*9.+.5)/9./m);}
 vec3 fog(vec3 c,float d){return mix(c,vec3(.018,.01,.009),1.-exp(-d*d*.0011-d*.01));}`;
 const HASH = `float h3(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}`;
-const SNAP = `uniform vec2 uRes;vec4 snap(vec4 c,float g){vec2 r=uRes*.5/g;c.xy=floor(c.xy/c.w*r+.5)/r*c.w;return c;}`;
+const SNAP = `uniform vec2 uBase;vec4 snap(vec4 c,float g){vec2 r=uBase*.5/g;c.xy=floor(c.xy/c.w*r+.5)/r*c.w;return c;}`;
 export const worldMat = new T.ShaderMaterial({
   uniforms: { ...G, uPit: { value: new T.Vector3() }, uAvg: { value: G.uWorld.value.userData.avg }, uSoft: { value: 0 } }, glslVersion: T.GLSL3, vertexShader: `${SNAP}${HASH}
 in vec3 aBake,aFl;in vec3 aUV;uniform float uFlick,uTime;out vec3 vL,vP,vN,vUV;flat out float vA;
@@ -131,18 +132,18 @@ o=vec4(fog(c*(min(band(l),vec3(1.1))*1.5+.04),distance(vW,cameraPosition)),1);}`
 // 손과 총 스프라이트: 3D 화면과 같은 저해상도 버퍼에 그려 같은 팔레트를 거친다
 export const gunMat = new T.ShaderMaterial({
   uniforms: { ...G, uMap: { value: null }, uOff: { value: new T.Vector2() }, uSize: { value: new T.Vector2(340, 210) }, uLit: { value: new T.Vector3(1, 1, 1) }, uGore: { value: 0 }, uFull: { value: 0 } },
-  glslVersion: T.GLSL3, depthTest: false, depthWrite: false, transparent: true, vertexShader: `uniform vec2 uRes,uOff,uSize;out vec2 vU;void main(){vU=uv;vec2 p=vec2(uv.x*uSize.x+floor(uRes.x*.5-uSize.x*.5),uv.y*uSize.y)+floor(uOff+.5);gl_Position=vec4(p/uRes*2.-1.,0,1);}`,
+  glslVersion: T.GLSL3, depthTest: false, depthWrite: false, transparent: true, vertexShader: `uniform vec2 uBase,uOff,uSize;out vec2 vU;void main(){vU=uv;vec2 p=vec2(uv.x*uSize.x+floor(uBase.x*.5-uSize.x*.5),uv.y*uSize.y)+floor(uOff+.5);gl_Position=vec4(p/uBase*2.-1.,0,1);}`,
   fragmentShader: `precision highp float;uniform sampler2D uMap;uniform vec3 uLit;uniform float uGore,uFull;in vec2 vU;out vec4 o;${HASH}
 float n2(vec2 p){vec2 i=floor(p),f=fract(p);return mix(mix(h3(vec3(i,1)),h3(vec3(i+vec2(1,0),1)),f.x),mix(h3(vec3(i+vec2(0,1),1)),h3(vec3(i+vec2(1,1),1)),f.x),f.y);}
 void main(){vec4 t=texture(uMap,vU);if(t.a<.5)discard;vec2 p=floor(vU*vec2(340,210));float hot=step(.8,t.r)*step(.5,t.g)*uFull;float n=n2(p/17.)*.55+n2(p/6.)*.3+h3(vec3(p,2))*.15;
 vec3 c=t.rgb;if(n<uGore*.62&&hot<.5)c=mix(vec3(.32,.012,.015),vec3(.6,.05,.04),step(.35,dot(t.rgb,vec3(.33)))*.8);o=vec4(hot>.5?t.rgb:c*uLit,1);}`
 });
 export const postMat = new T.ShaderMaterial({
-  uniforms: { ...G, uSrc: { value: null }, uLut: { value: lutTex() }, uHurt: { value: 0 }, uDead: { value: 0 }, uFrame: { value: 0 }, uFade: { value: 0 }, uHeal: { value: 0 } }, glslVersion: T.GLSL3, depthTest: false,
+  uniforms: { ...G, uSrc: { value: null }, uGun: { value: null }, uLut: { value: lutTex() }, uHurt: { value: 0 }, uDead: { value: 0 }, uFrame: { value: 0 }, uFade: { value: 0 }, uHeal: { value: 0 } }, glslVersion: T.GLSL3, depthTest: false,
   vertexShader: `out vec2 vU;void main(){vU=uv;gl_Position=vec4(position.xy*2.,0,1);}`,
-  fragmentShader: `precision highp float;precision highp sampler3D;uniform sampler2D uSrc;uniform sampler3D uLut;uniform vec2 uRes;uniform float uHurt,uDead,uFrame,uTime,uFade,uHeal;in vec2 vU;out vec4 o;${HASH}
+  fragmentShader: `precision highp float;precision highp sampler3D;uniform sampler2D uSrc,uGun;uniform sampler3D uLut;uniform vec2 uRes,uBase;uniform float uHurt,uDead,uFrame,uTime,uFade,uHeal;in vec2 vU;out vec4 o;${HASH}
 float bay(ivec2 p){int x=p.x&3,y=p.y&3;int m[16]=int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5);return (float(m[y*4+x])+.5)/16.-.5;}
-void main(){vec2 px=floor(vU*uRes);vec3 c=texture(uSrc,vU).rgb;vec2 d=vU-.5;
+void main(){vec4 gn=texture(uGun,vU);bool gu=gn.a>.5;vec2 px=floor(vU*(gu?uBase:uRes));vec3 c=gu?gn.rgb:texture(uSrc,vU).rgb;vec2 d=vU-.5;
 c=pow(max(c,0.),vec3(.8));float mx=max(c.r,max(c.g,c.b));if(mx>.62)c*=(.62+.36*(1.-exp(-(mx-.62)/.36)))/mx;c*=1.-dot(d,d)*.75;
 float g=dot(c,vec3(.4,.5,.1));c=mix(c,vec3(g*1.25+.12,g*.16,g*.12),clamp(uHurt*(.35+dot(d,d)*2.2),0.,.9));c=mix(c,vec3(g*.9+.06,g*.06,g*.05),uDead);
 float n=h3(vec3(px,3.))-.5; // 점무늬는 제자리에 둔다. 매번 옮기면 가만히 있어도 온 화면이 자글거려 눈이 아프다
